@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0E1116</color>
+    <color name="panel_bg">#FF161B22</color>
+    <color name="panel_stroke">#FF2A323D</color>
+    <color name="text">#FFE6EDF3</color>
+    <color name="text_dim">#FF8B949E</color>
+    <color name="accent">#FF3FB950</color>
+    <color name="accent_pressed">#FF2EA043</color>
+    <color name="btn_bg">#FF21262D</color>
+    <color name="btn_pressed">#FF30363D</color>
+    <color name="btn_stroke">#FF3D444D</color>
+    <color name="btn_text">#FFE6EDF3</color>
+    <color name="chart_free">#FF2A323D</color>
+    <color name="chart_app">#FF3FB950</color>
+    <color name="chart_app_data">#FF2F80ED</color>
+    <color name="chart_images">#FF9B51E0</color>
+    <color name="chart_videos">#FFF2994A</color>
+    <color name="chart_audio">#FFF2C94C</color>
+    <color name="chart_downloads">#FF56CCF2</color>
+    <color name="chart_other">#FFEB5757</color>
+</resources>

@@ -1,0 +1,21 @@
+.DS_Store
+.idea/
+*.iml
+local.properties
+
+# Build and local release state
+build/
+releases/
+server/
+dist/*
+!dist/Play5-Toolbox-v1.9.2.apk
+*.idsig
+*.log
+
+# Signing keys and publishing credentials
+keystore/
+*.jks
+*.keystore
+publish.env
+publish.env.*
+!publish.env.example
