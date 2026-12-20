@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.9.3
+
+- 默认更新源切换为 GitHub Releases：`https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/`。
+- `build.sh` 默认把该地址写入 APK；每次发布 Release 需附带 `update.json` 与安装包。
+- 新增 `tools/publish-github.sh`，用于生成更新清单并创建/更新 GitHub Release。
+- README 增加 GitHub Releases 更新与发布流程说明。
+
 ## v1.9.2
 
 - 完善活动监视器多尺寸自适应。

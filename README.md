@@ -3,7 +3,7 @@
 **XGIMI Play5 Box** · 极米 Play5（GMUI 6.0 / Android 11）本机 ADB 与系统工具箱
 
 ![Android](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/version-v1.9.2-blue)
+![Version](https://img.shields.io/badge/version-v1.9.3-blue)
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)
 ![Language](https://img.shields.io/badge/language-Java-ED8B00)
 
@@ -39,9 +39,11 @@
 
 ## 下载与安装
 
-当前版本 **v1.9.2**（versionCode 22），已签名安装包：
+当前版本 **v1.9.3**（versionCode 23），已签名安装包：
 
-[⬇️ 下载 Play5-Toolbox-v1.9.2.apk](dist/Play5-Toolbox-v1.9.2.apk)
+[⬇️ 下载 Play5-Toolbox-v1.9.3.apk](dist/Play5-Toolbox-v1.9.3.apk)
+
+最新 Release：[github.com/MOCBear/XGIMI-Play5-Box/releases/latest](https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest)
 
 1. 把 APK 拷贝到 U 盘，建议放在 U 盘根目录，插到极米 Play5。
 2. 用投影仪自带的「资源管理器 / 文件管理器」打开 U 盘，选中 APK 安装。
@@ -52,19 +54,20 @@
 
 ```sh
 adb connect <投影仪IP>:5555
-adb install -r dist/Play5-Toolbox-v1.9.2.apk
+adb install -r dist/Play5-Toolbox-v1.9.3.apk
 ```
 
 安装包使用 Android 标准 v1 + v2 + v3 签名，`minSdk 21 / targetSdk 30`，适用于 Play5 的 Android 11。
 
-> 仓库中的 APK 是未配置更新服务器的离线构建版；如需自动更新，请复制 `publish.env.example` 为 `publish.env` 并重新构建。
+> 安装包已内置 GitHub Releases 更新源；安装后在「增强功能 → 软件更新」中即可检查后续版本。更新源：`https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/`
 
 ## 仓库内容
 
 - `app/src/main/`：Android 源码（Java，无 Gradle 依赖）
-- `dist/Play5-Toolbox-v1.9.2.apk`：最新已签名安装包
+- `dist/Play5-Toolbox-v1.9.3.apk`：最新已签名安装包
 - `screenshots/`：软件截图与验证截图
-- `build.sh`、`tools/`、`verify-connection.sh`：离线构建、补丁发布和连接检查脚本
+- `build.sh`、`tools/`、`verify-connection.sh`：离线构建、GitHub Releases/自建源发布和连接检查脚本
+- `tools/publish-github.sh`：生成 `update.json` 并创建/更新 GitHub Release
 - `third_party/`：第三方组件许可证
 - `LICENSE`、`CHANGELOG.md`：非商业许可证与版本记录
 
@@ -297,89 +300,96 @@ ADB 授权由 **Android 框架的 UsbDebuggingManager** 负责，普通应用无
 
 ## 自动更新
 
+APK 默认更新源为 **GitHub Releases**：
+
+`https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/`
+
+`releases/latest/download/` 会指向本仓库最新 Release 的资产。每个 Release 至少附带 `update.json` 和 `Play5-Toolbox-v<version>.apk`；App 读取清单后下载 APK，校验签名与 SHA-256，再交给系统安装确认。
+
 ### 总体流程
 
 ```text
-开发机：改清单版本号 → ./tools/publish.sh
-        ├─ ./build.sh 生成 dist/Play5-Toolbox-vX.Y.Z.apk
-        ├─ 以 releases/ 中上一个版本为基包生成 patch-<旧>-<新>.p5patch
-        ├─ tools/make_update.py 生成 update.json
-        └─ curl PUT 上传到 UPDATE_BASE_URL 指向的固定目录（顺序：补丁 → APK → update.json）
+开发机：改版本号 → ./build.sh → ./tools/publish-github.sh
+        ├─ build.sh 生成 dist/Play5-Toolbox-vX.Y.Z.apk，并把 GitHub 更新地址写入 UpdateDefaults
+        ├─ tools/make_update.py 生成 dist/update.json
+        ├─ gh release create vX.Y.Z，上传 APK 与 update.json
+        └─ Release 标记为 Latest
                     │
-投影仪：JobService（每 6 小时 / 启动时到期检查）或点『检查更新』
-        ├─ GET <UPDATE_BASE_URL>update.json
+投影仪：每 6 小时 / 启动时到期检查，或点『检查更新』
+        ├─ GET https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/update.json
         ├─ 与本机 versionCode 比较
-        ├─ 有补丁且基包版本/SHA 匹配 → 下载补丁 → PatchApplier 本机还原新 APK
-        ├─ 否则（或补丁失败）→ 下载完整 APK
-        ├─ 校验 SHA-256、包名、versionCode、签名证书（必须与当前 App 一致）
+        ├─ 下载清单中指定的 APK（如清单带适用补丁，也可走增量补丁）
+        ├─ 校验包名、versionCode、SHA-256 与签名证书（必须与当前 App 一致）
         └─ 保存待安装包 → 通知/弹窗 → PackageInstaller 系统确认安装
 ```
 
-### 服务器目录（固定文件夹）
+### GitHub Releases 发布
 
-服务器目录（`UPDATE_BASE_URL`，例如 `https://example.com/xgimi-adb/`）需要能通过 HTTP(S) GET 读取，且发布时可用 WebDAV/HTTP PUT 写入。目录内固定包含：
+`tools/publish-github.sh` 会：
 
-- `update.json`：当前最新版本清单；
+1. 读取 `AndroidManifest.xml` 的 `versionCode` / `versionName`；
+2. 生成 `dist/update.json`；
+3. 创建或更新 `v<versionName>` 标签对应的 GitHub Release；
+4. 上传 `dist/Play5-Toolbox-v<versionName>.apk` 与 `dist/update.json`，并标记为 Latest。
+
+使用前需要执行 `gh auth login`。建议先提交并推送包含新版本源码与 APK 的 commit，再执行：
+
+```sh
+./tools/publish-github.sh
+./tools/publish-github.sh --no-build
+./tools/publish-github.sh --no-build --changelog "修复问题"
+```
+
+发布新版本时请同步更新：
+
+- `app/src/main/AndroidManifest.xml` 的 `versionCode` / `versionName`；
+- `CHANGELOG.md`；
+- `dist/Play5-Toolbox-v<version>.apk`（README 下载链接同步到最新版本）；
+- 运行 `tools/publish-github.sh` 创建 Release。
+
+`build.sh` 默认将 `https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/` 写入 APK；fork 到其他账号时，发布脚本会按当前仓库自动生成对应地址。也可以通过 `publish.env` 的 `UPDATE_BASE_URL` 覆盖为自建更新服务器。
+
+### Release 资源结构
+
+每个 GitHub Release 至少包含：
+
+- `update.json`：当前版本清单；
 - `Play5-Toolbox-v<versionName>.apk`：完整包；
-- `patch-<baseVersionCode>-<versionCode>.p5patch`（可选）：从上一个已发布版本到当前版本的增量补丁。
+- 可选：`patch-<baseVersionCode>-<versionCode>.p5patch`。
 
-`update.json` 字段：
+`update.json` 中的 `apk` 字段只允许文件名，App 会相对于 `UPDATE_BASE_URL` 拼接下载地址。当前 v1.9.3 清单示例：
 
 ```json
 {
   "schema": 1,
   "package": "local.play5.adb",
-  "versionCode": 20,
-  "versionName": "1.9.0",
-  "apk": "Play5-Toolbox-v1.9.0.apk",
-  "apkSha256": "d037b08371764f39f88af5780aab50538eff59e5776a8b1144150a5960a714b3",
-  "apkSize": 241079,
-  "changelog": "更新至 v1.9.0",
-  "publishedAt": "2026-12-17T03:20:35+08:00",
-  "patch": {
-    "baseVersionCode": 19,
-    "baseSha256": "c493d4cf64ece29190417277c88ec4cae96b98f82c81b9e5b84b80c33b960218",
-    "file": "patch-19-20.p5patch",
-    "sha256": "53f7ce31b825b6816ad71a20eb7d7bcaf1fcbe0aafffd108df6548893da80db9",
-    "size": 138295
-  }
+  "versionCode": 23,
+  "versionName": "1.9.3",
+  "apk": "Play5-Toolbox-v1.9.3.apk",
+  "apkSha256": "fa94d897ad42ba21bf9719ca81013c1d2aba3b1083a5c508b1fca8a5aa2e6303",
+  "apkSize": 261641,
+  "changelog": "更新至 v1.9.3",
+  "publishedAt": "..."
 }
 ```
 
-`patch` 可以为 `null`（或省略）；App 仅当 `patch.baseVersionCode` 等于当前安装版本、且当前 APK 的 SHA-256 等于 `baseSha256` 时使用补丁；否则下载完整包。补丁若不小于完整包，发布脚本会自动不发布补丁。
+`patch` 字段可省略；存在且 `patch.baseVersionCode` 等于当前安装版本、当前 APK 的 SHA-256 等于 `baseSha256` 时，App 优先使用增量补丁，失败后自动回退完整包。
 
-### 配置与发布
+### 可选：自建更新源（WebDAV/HTTP）
 
-复制 `publish.env.example` 为 `publish.env`，填写：
-
-```sh
-UPDATE_BASE_URL=https://example.com/xgimi-adb/
-WEBDAV_USER=...
-WEBDAV_PASS=...
-# 可选：下载目录也要求 Basic Auth 时填写；留空匿名下载
-UPDATE_AUTH_USER=
-UPDATE_AUTH_PASS=
-```
-
-- `UPDATE_BASE_URL` 会写入 APK（`build.sh` 生成 `UpdateDefaults`），**改地址后必须重新构建并安装**。
-- `WEBDAV_USER`/`WEBDAV_PASS` 只用于发布脚本的 PUT，不会写进 APK。
-- 若下载需要认证，`UPDATE_AUTH_USER/PASS` 会嵌入 APK；请评估风险，不要用重要账号。
-
-发布：
+如果不想使用 GitHub Releases，可复制 `publish.env.example` 为 `publish.env`，填写自己的 `UPDATE_BASE_URL` 与 WebDAV 凭据，然后：
 
 ```sh
-./tools/publish.sh                       # 构建 + 生成补丁/清单 + 上传
-./tools/publish.sh --no-build            # 跳过构建，用现有 dist APK
-./tools/publish.sh --local               # 不上传，生成 server/ 目录供本地测试
-./tools/publish.sh --no-build --local
-./tools/publish.sh --changelog "修复..."  # 自定义更新说明
+./tools/publish.sh
+./tools/publish.sh --no-build
+./tools/publish.sh --local
+./tools/publish.sh --changelog "修复..."
 ```
 
-- `releases/` 中已放入 v1.1.0、v1.2.0、v1.3.0、v1.3.1 等历史版本存档作为补丁基包；发布新版本时以版本号最高的旧包生成补丁。
-- 上传顺序为补丁 → APK → `update.json`，保证客户端不会先看到引用不存在文件的新清单。
-- 上传失败（curl 非 0）脚本会以非零退出并停止；`update.json` 是最后一个上传的文件。
-- 发布成功后脚本把当前 APK 复制到 `releases/`，下次发布时选择版本号最高的旧包作为补丁基包。旧版本不在补丁范围时走完整包。
-- 本地测试：`./tools/publish.sh --local` 后可在 `server/` 目录启动 HTTP 服务（如 `python3 -m http.server 8000 --directory server`），把 `UPDATE_BASE_URL` 指向该地址后构建测试版本。
+- `UPDATE_BASE_URL` 会写入 APK（`build.sh` 生成 `UpdateDefaults`），改地址后必须重新构建并安装。
+- `WEBDAV_USER` / `WEBDAV_PASS` 只用于发布脚本的 PUT，不会写进 APK；若下载需要认证，`UPDATE_AUTH_USER` / `UPDATE_AUTH_PASS` 会嵌入 APK，请评估风险。
+- 上传顺序为补丁 → APK → `update.json`，`update.json` 最后上传，避免客户端先看到引用不存在文件的新清单。
+- `publish.sh` 会以 `releases/` 中版本号最高的旧 APK 为基包生成增量补丁；`--local` 只在 `server/` 生成文件，不上传。
 
 ### 补丁格式
 
@@ -393,7 +403,7 @@ UPDATE_AUTH_PASS=
 ### 安装与限制
 
 - 普通应用无法静默安装。App 通过 `PackageInstaller` 提交安装，Android 会显示系统安装确认界面，需要用户点确认。
-- 首次更新时若未授予「安装未知应用」，App 会打开系统设置页（`设置 → 应用 → 特殊应用权限 → 安装未知应用 → Play5 ADB 开关`），允许后回到 App 点『检查更新』重试。
+- 首次更新时若未授予「安装未知应用」，App 会打开系统设置页（`设置 → 应用 → 特殊应用权限 → 安装未知应用 → 极米 Play5 工具箱`），允许后回到 App 点『检查更新』重试。
 - 自动更新服务发现新版本后会下载并校验，然后发通知「发现新版本 vX，点击安装」；点击通知或下次打开 App 会提示安装。
 - 更新包必须与当前 App 使用同一签名证书，否则拒绝。
 - 支持 HTTP 明文目录（manifest 中 `usesCleartextTraffic=true`），但建议 HTTPS；由于始终校验签名，明文传输下也无法注入非本人签名的 APK。
@@ -443,9 +453,7 @@ UPDATE_AUTH_PASS=
 ./build.sh
 ```
 
-脚本从 `AndroidManifest.xml` 读取 versionCode/versionName，用 `publish.env` 生成 `UpdateDefaults`，
-然后依次执行 aapt2 编译与链接资源 → javac → d8 → zipalign → apksigner，
-输出 `dist/Play5-Toolbox-v<versionName>.apk`。仓库不包含签名私钥；若本地没有 `keystore/play5-adb.jks`，脚本会自动生成新的签名密钥，新密钥签出的 APK 与原发布包签名不同，通常无法直接覆盖已安装的原版，需要先卸载或使用作者另行提供的密钥。
+脚本从 `AndroidManifest.xml` 读取 versionCode/versionName，并生成 `UpdateDefaults`（默认更新源为 GitHub Releases；如果存在 `publish.env` 且设置了 `UPDATE_BASE_URL`，以 `publish.env` 为准）。随后依次执行 aapt2 编译与链接资源 → javac → d8 → zipalign → apksigner，输出 `dist/Play5-Toolbox-v<versionName>.apk`。仓库不包含签名私钥；若本地没有 `keystore/play5-adb.jks`，脚本会自动生成新的签名密钥，新密钥签出的 APK 与原发布包签名不同，通常无法直接覆盖已安装的原版，需要先卸载或使用作者另行提供的密钥。
 
 签名口令与别名可通过环境变量覆盖：`KS_PASS`、`KS_ALIAS`、`KS_DNAME`。
 
@@ -462,10 +470,11 @@ python3 -m http.server 8000 --directory server   # 另开终端
 ```text
 XGIMI-Play5-Box/
 ├─ app/src/main/                  Android 源码（Java）
-├─ dist/Play5-Toolbox-v1.9.2.apk  最新已签名安装包
+├─ dist/Play5-Toolbox-v1.9.3.apk  最新已签名安装包
 ├─ screenshots/                   软件截图与验证截图
 ├─ tools/
-│  ├─ publish.sh                  发布（构建 + 补丁 + 清单 + 上传）
+│  ├─ publish-github.sh           发布到 GitHub Releases（默认更新源）
+│  ├─ publish.sh                  发布到自建 WebDAV/HTTP 更新源
 │  ├─ patch_tool.py               补丁生成/应用
 │  └─ make_update.py              生成 update.json
 ├─ third_party/                   第三方许可证（Nayuki QR Code，MIT）
@@ -512,4 +521,4 @@ XGIMI-Play5-Box/
 
 ## 更新日志
 
-完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.2**。
+完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.3**。

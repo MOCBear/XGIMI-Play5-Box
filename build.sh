@@ -51,7 +51,7 @@ load_env_file() {
 }
 load_env_file "$HERE/publish.env"
 
-UPDATE_BASE_URL="${UPDATE_BASE_URL:-}"
+UPDATE_BASE_URL="${UPDATE_BASE_URL:-https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/}"
 UPDATE_AUTH_USER="${UPDATE_AUTH_USER:-}"
 UPDATE_AUTH_PASS="${UPDATE_AUTH_PASS:-}"
 

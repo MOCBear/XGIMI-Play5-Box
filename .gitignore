@@ -8,7 +8,7 @@ build/
 releases/
 server/
 dist/*
-!dist/Play5-Toolbox-v1.9.2.apk
+!dist/Play5-Toolbox-v1.9.3.apk
 *.idsig
 *.log
 
