@@ -26,6 +26,8 @@
 | ![](screenshots/24-enhance.png) | ![](screenshots/25-adb-tool.png) |
 | **软件管理** | **APK 显示权限** |
 | ![](screenshots/27-software.png) | ![](screenshots/26-apk-display.png) |
+| **软件更新** | **设置** |
+| ![](screenshots/29-software-update.png) | ![](screenshots/28-settings.png) |
 
 ## 主要功能
 
