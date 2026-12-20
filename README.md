@@ -3,7 +3,7 @@
 **XGIMI Play5 Box** · 极米 Play5（GMUI 6.0 / Android 11）本机 ADB 与系统工具箱
 
 ![Android](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/version-v1.9.3-blue)
+![Version](https://img.shields.io/badge/version-v1.9.4-blue)
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)
 ![Language](https://img.shields.io/badge/language-Java-ED8B00)
 
@@ -39,9 +39,9 @@
 
 ## 下载与安装
 
-当前版本 **v1.9.3**（versionCode 23），已签名安装包：
+当前版本 **v1.9.4**（versionCode 24），已签名安装包：
 
-[⬇️ 下载 Play5-Toolbox-v1.9.3.apk](dist/Play5-Toolbox-v1.9.3.apk)
+[⬇️ 下载 Play5-Toolbox-v1.9.4.apk](dist/Play5-Toolbox-v1.9.4.apk)
 
 最新 Release：[github.com/MOCBear/XGIMI-Play5-Box/releases/latest](https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest)
 
@@ -54,7 +54,7 @@
 
 ```sh
 adb connect <投影仪IP>:5555
-adb install -r dist/Play5-Toolbox-v1.9.3.apk
+adb install -r dist/Play5-Toolbox-v1.9.4.apk
 ```
 
 安装包使用 Android 标准 v1 + v2 + v3 签名，`minSdk 21 / targetSdk 30`，适用于 Play5 的 Android 11。
@@ -64,7 +64,7 @@ adb install -r dist/Play5-Toolbox-v1.9.3.apk
 ## 仓库内容
 
 - `app/src/main/`：Android 源码（Java，无 Gradle 依赖）
-- `dist/Play5-Toolbox-v1.9.3.apk`：最新已签名安装包
+- `dist/Play5-Toolbox-v1.9.4.apk`：最新已签名安装包
 - `screenshots/`：软件截图与验证截图
 - `build.sh`、`tools/`、`verify-connection.sh`：离线构建、GitHub Releases/自建源发布和连接检查脚本
 - `tools/publish-github.sh`：生成 `update.json` 并创建/更新 GitHub Release
@@ -357,18 +357,18 @@ APK 默认更新源为 **GitHub Releases**：
 - `Play5-Toolbox-v<versionName>.apk`：完整包；
 - 可选：`patch-<baseVersionCode>-<versionCode>.p5patch`。
 
-`update.json` 中的 `apk` 字段只允许文件名，App 会相对于 `UPDATE_BASE_URL` 拼接下载地址。当前 v1.9.3 清单示例：
+`update.json` 中的 `apk` 字段只允许文件名，App 会相对于 `UPDATE_BASE_URL` 拼接下载地址。当前 v1.9.4 清单示例：
 
 ```json
 {
   "schema": 1,
   "package": "local.play5.adb",
-  "versionCode": 23,
-  "versionName": "1.9.3",
-  "apk": "Play5-Toolbox-v1.9.3.apk",
-  "apkSha256": "fa94d897ad42ba21bf9719ca81013c1d2aba3b1083a5c508b1fca8a5aa2e6303",
+  "versionCode": 24,
+  "versionName": "1.9.4",
+  "apk": "Play5-Toolbox-v1.9.4.apk",
+  "apkSha256": "d5807c5ba09df64dbbf05ed313d2c8254403b06b206b55f5246a7bce8d32842a",
   "apkSize": 261641,
-  "changelog": "更新至 v1.9.3",
+  "changelog": "更新至 v1.9.4",
   "publishedAt": "..."
 }
 ```
@@ -470,7 +470,7 @@ python3 -m http.server 8000 --directory server   # 另开终端
 ```text
 XGIMI-Play5-Box/
 ├─ app/src/main/                  Android 源码（Java）
-├─ dist/Play5-Toolbox-v1.9.3.apk  最新已签名安装包
+├─ dist/Play5-Toolbox-v1.9.4.apk  最新已签名安装包
 ├─ screenshots/                   软件截图与验证截图
 ├─ tools/
 │  ├─ publish-github.sh           发布到 GitHub Releases（默认更新源）
@@ -521,4 +521,4 @@ XGIMI-Play5-Box/
 
 ## 更新日志
 
-完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.3**。
+完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.4**。

@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.9.4
+
+- 更新「软件更新」页说明：默认使用 GitHub Releases，自建服务器可通过 `publish.env` 配置。
+- 修正未配置更新地址时的提示文案。
+- 验证从 GitHub Releases 检查并获取新版本的完整更新链路。
+
 ## v1.9.3
 
 - 默认更新源切换为 GitHub Releases：`https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest/download/`。

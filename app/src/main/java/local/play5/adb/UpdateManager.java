@@ -126,7 +126,7 @@ public final class UpdateManager {
         synchronized (LOCK) {
             prefs(ctx).edit().putLong(K_LAST_CHECK, System.currentTimeMillis()).apply();
             if (!isConfigured()) {
-                throw new IOException("未配置更新地址（publish.env 的 UPDATE_BASE_URL）");
+                throw new IOException("未配置更新地址（构建时未写入 UpdateDefaults）");
             }
             UpdateManifest m = fetchManifest(ctx);
             int cur = installedVersionCode(ctx);

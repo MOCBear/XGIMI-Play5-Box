@@ -46,7 +46,7 @@
     <string name="tip">使用：打开本页会自动尝试开启（当前端口 %1$d）。若 ro.adb.secure=1 且电脑显示 unauthorized，点『自动授权：开/关』打开设置窗口：可开关自动提示，也可点『立即重启框架』手动重启框架自动放行 ADB 连接（无需在投影仪上点允许）。成功后在电脑执行 adb connect 投影仪IP:%1$d。</string>
     <string name="auto_auth_switch">自动授权</string>
     <string name="auto_auth_desc">开启后，在 ro.adb.secure=1 且开启网络 ADB 成功时会自动提示重启框架。\n也可以在下方点『立即重启框架』手动执行。</string>
-    <string name="enhance_tip">更新流程：从服务器获取 update.json → 优先下载增量补丁，失败或不适用时下载完整包 → 校验 SHA-256 与签名 → 交给系统安装确认。自动更新每 6 小时检查一次（需在 publish.env 配置服务器地址）。</string>
+    <string name="enhance_tip">更新流程：获取 update.json → 优先下载增量补丁，失败或不适用时下载完整包 → 校验 SHA-256 与签名 → 交给系统安装确认。自动更新每 6 小时检查一次（默认 GitHub Releases，自建服务器通过 publish.env 配置）。</string>
     <string name="log_title">运行日志 · 连接 / 状态</string>
     <string name="monitor_subtitle">系统运行状态 · 每 2 秒刷新</string>
     <string name="monitor_refresh">立即刷新</string>

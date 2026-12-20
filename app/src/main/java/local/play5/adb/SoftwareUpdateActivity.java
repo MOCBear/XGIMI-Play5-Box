@@ -119,7 +119,7 @@ public class SoftwareUpdateActivity extends Activity {
         if (UpdateManager.isConfigured()) {
             sb.append("更新地址：").append(UpdateManager.base()).append("\n");
         } else {
-            sb.append("更新地址：未配置（请填写 publish.env 的 UPDATE_BASE_URL 后重新构建）\n");
+            sb.append("更新地址：未配置（请在构建时设置 UPDATE_BASE_URL）\n");
         }
         boolean auto = UpdateManager.autoUpdateEnabled(this);
         sb.append("自动更新：").append(auto ? "开（每 6 小时检查）" : "关");
@@ -147,7 +147,7 @@ public class SoftwareUpdateActivity extends Activity {
             return;
         }
         if (!UpdateManager.isConfigured()) {
-            AppLog.w("未配置更新地址：请在 publish.env 设置 UPDATE_BASE_URL 后重新构建");
+            AppLog.w("未配置更新地址：请在构建时设置 UPDATE_BASE_URL");
             toast("未配置更新地址");
             return;
         }
