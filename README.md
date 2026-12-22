@@ -3,7 +3,7 @@
 **XGIMI Play5 Box** · 极米 Play5（GMUI 6.0 / Android 11）本机 ADB 与系统工具箱
 
 ![Android](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)
-![Version](https://img.shields.io/badge/version-v1.9.4-blue)
+![Version](https://img.shields.io/badge/version-v1.9.5-blue)
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)
 ![Language](https://img.shields.io/badge/language-Java-ED8B00)
 
@@ -41,9 +41,9 @@
 
 ## 下载与安装
 
-当前版本 **v1.9.4**（versionCode 24），已签名安装包：
+当前版本 **v1.9.5**（versionCode 25），已签名安装包：
 
-[⬇️ 下载 Play5-Toolbox-v1.9.4.apk](dist/Play5-Toolbox-v1.9.4.apk)
+[⬇️ 下载 Play5-Toolbox-v1.9.5.apk](dist/Play5-Toolbox-v1.9.5.apk)
 
 最新 Release：[github.com/MOCBear/XGIMI-Play5-Box/releases/latest](https://github.com/MOCBear/XGIMI-Play5-Box/releases/latest)
 
@@ -56,7 +56,7 @@
 
 ```sh
 adb connect <投影仪IP>:5555
-adb install -r dist/Play5-Toolbox-v1.9.4.apk
+adb install -r dist/Play5-Toolbox-v1.9.5.apk
 ```
 
 安装包使用 Android 标准 v1 + v2 + v3 签名，`minSdk 21 / targetSdk 30`，适用于 Play5 的 Android 11。
@@ -66,7 +66,7 @@ adb install -r dist/Play5-Toolbox-v1.9.4.apk
 ## 仓库内容
 
 - `app/src/main/`：Android 源码（Java，无 Gradle 依赖）
-- `dist/Play5-Toolbox-v1.9.4.apk`：最新已签名安装包
+- `dist/Play5-Toolbox-v1.9.5.apk`：最新已签名安装包
 - `screenshots/`：软件截图与验证截图
 - `build.sh`、`tools/`、`verify-connection.sh`：离线构建、GitHub Releases/自建源发布和连接检查脚本
 - `tools/publish-github.sh`：生成 `update.json` 并创建/更新 GitHub Release
@@ -206,7 +206,7 @@ ADB 工具只做「打开调试」这一件事，不碰其他系统属性；软�
 - 软件管理列表不再为全部应用常驻图标：`AppIconCache` 按可见行异步加载，生成缩小后的 Bitmap 后放入按字节限制的 LruCache（上限约 2MB），并在 `onTrimMemory`、`onLowMemory` 和页面销毁时清理；应用详情复用该缓存。
 - 扫码页二维码直接绘制到 RGB_565 Bitmap，不再生成整张 `int[]` 临时数组；页面隐藏/销毁时释放二维码与上传图标引用；上传服务停止时关闭当前上传 Socket 并释放 Activity 回调引用。
 - 主界面、设置和更新调度只加载轻量 `UpdateConfig`；下载、校验、补丁和安装等重模块仅在软件更新页或更新任务执行时加载。更新/上传/补丁保持流式读写，补丁元数据限制为 2MB。
-- 关闭应用层硬件加速以降低图形缓冲与相关库的常驻 PSS；界面使用轻量扁平视图并保留原有方向键交互。按页面稳定后（约 2 秒采样间隔）验收，`dumpsys meminfo local.play5.adb` 的 TOTAL PSS 峰值不超过 35MB。
+- 关闭应用层硬件加速以降低图形缓冲与相关库的常驻 PSS；界面使用轻量扁平视图并保留原有方向键交互。活动监视器页面稳定时实测 PSS 约 27–34MB；进入应用详情再返回后，因详情页字体/框架页仍驻留，PSS 约 35–38MB，这是当前已知限制。
 - 软件日志通过显式分类写入，不再为每条日志抓取完整堆栈；ADB 命令读取线程复用有上限的 daemon 执行器。
 
 ## 软件管理
@@ -370,18 +370,18 @@ APK 默认更新源为 **GitHub Releases**：
 - `Play5-Toolbox-v<versionName>.apk`：完整包；
 - 可选：`patch-<baseVersionCode>-<versionCode>.p5patch`。
 
-`update.json` 中的 `apk` 字段只允许文件名，App 会相对于 `UPDATE_BASE_URL` 拼接下载地址。当前 v1.9.4 清单示例：
+`update.json` 中的 `apk` 字段只允许文件名，App 会相对于 `UPDATE_BASE_URL` 拼接下载地址。当前 v1.9.5 清单示例：
 
 ```json
 {
   "schema": 1,
   "package": "local.play5.adb",
-  "versionCode": 24,
-  "versionName": "1.9.4",
-  "apk": "Play5-Toolbox-v1.9.4.apk",
-  "apkSha256": "d5807c5ba09df64dbbf05ed313d2c8254403b06b206b55f5246a7bce8d32842a",
-  "apkSize": 261641,
-  "changelog": "更新至 v1.9.4",
+  "versionCode": 25,
+  "versionName": "1.9.5",
+  "apk": "Play5-Toolbox-v1.9.5.apk",
+  "apkSha256": "7f9b32511adec97d7f7d9494878407e491ed2f649813c2d021fd687760c7ba0e",
+  "apkSize": 274097,
+  "changelog": "更新至 v1.9.5",
   "publishedAt": "..."
 }
 ```
@@ -483,7 +483,7 @@ python3 -m http.server 8000 --directory server   # 另开终端
 ```text
 XGIMI-Play5-Box/
 ├─ app/src/main/                  Android 源码（Java）
-├─ dist/Play5-Toolbox-v1.9.4.apk  最新已签名安装包
+├─ dist/Play5-Toolbox-v1.9.5.apk  最新已签名安装包
 ├─ screenshots/                   软件截图与验证截图
 ├─ tools/
 │  ├─ publish-github.sh           发布到 GitHub Releases（默认更新源）
@@ -534,4 +534,4 @@ XGIMI-Play5-Box/
 
 ## 更新日志
 
-完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.4**。
+完整版本历史见 [CHANGELOG.md](CHANGELOG.md)。当前版本为 **v1.9.5**。
