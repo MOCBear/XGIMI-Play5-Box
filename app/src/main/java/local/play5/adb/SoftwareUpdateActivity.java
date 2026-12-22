@@ -55,7 +55,7 @@ public class SoftwareUpdateActivity extends Activity {
         btnInstall.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (UpdateManager.hasPending(SoftwareUpdateActivity.this)) {
+                if (UpdateConfig.hasPending(SoftwareUpdateActivity.this)) {
                     installNow();
                 } else {
                     toast("没有待安装的更新");
@@ -69,25 +69,25 @@ public class SoftwareUpdateActivity extends Activity {
                     toast("更新任务进行中…");
                     return;
                 }
-                boolean next = !UpdateManager.autoUpdateEnabled(SoftwareUpdateActivity.this);
-                UpdateManager.setAutoUpdate(SoftwareUpdateActivity.this, next);
+                boolean next = !UpdateConfig.autoUpdateEnabled(SoftwareUpdateActivity.this);
+                UpdateConfig.setAutoUpdate(SoftwareUpdateActivity.this, next);
                 UpdateScheduler.onAutoUpdateChanged(SoftwareUpdateActivity.this, next);
-                AppLog.i("自动更新已" + (next ? "开启" : "关闭"));
+                AppLog.i("自动更新已" + (next ? "开启" : "关闭"), AppLog.CATEGORY_UPDATE);
                 toast(next ? "已开启自动更新（每 6 小时检查）" : "已关闭自动更新");
                 refreshUpdateUi();
             }
         });
 
         refreshUpdateUi();
-        AppLog.i("打开软件更新");
+        AppLog.i("打开软件更新", AppLog.CATEGORY_UPDATE);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        AppLog.i("软件更新界面显示");
+        AppLog.i("软件更新界面显示", AppLog.CATEGORY_UPDATE);
         refreshUpdateUi();
-        if (!installPromptShown && UpdateManager.hasPending(this)) {
+        if (!installPromptShown && UpdateConfig.hasPending(this)) {
             installPromptShown = true;
             promptInstall();
         }
@@ -95,7 +95,7 @@ public class SoftwareUpdateActivity extends Activity {
 
     @Override
     protected void onPause() {
-        AppLog.i("软件更新界面隐藏");
+        AppLog.i("软件更新界面隐藏", AppLog.CATEGORY_UPDATE);
         super.onPause();
     }
 
@@ -105,7 +105,7 @@ public class SoftwareUpdateActivity extends Activity {
         if (intent != null
                 && intent.getBooleanExtra(EXTRA_INSTALL_PENDING, false)) {
             installPromptShown = false;
-            if (UpdateManager.hasPending(this)) {
+            if (UpdateConfig.hasPending(this)) {
                 installPromptShown = true;
                 promptInstall();
             }
@@ -114,18 +114,18 @@ public class SoftwareUpdateActivity extends Activity {
 
     private void refreshUpdateUi() {
         StringBuilder sb = new StringBuilder();
-        sb.append("当前版本：v").append(UpdateManager.installedVersionName(this))
-                .append("（").append(UpdateManager.installedVersionCode(this)).append("）\n");
-        if (UpdateManager.isConfigured()) {
-            sb.append("更新地址：").append(UpdateManager.base()).append("\n");
+        sb.append("当前版本：v").append(UpdateConfig.installedVersionName(this))
+                .append("（").append(UpdateConfig.installedVersionCode(this)).append("）\n");
+        if (UpdateConfig.isConfigured()) {
+            sb.append("更新地址：").append(UpdateConfig.base()).append("\n");
         } else {
             sb.append("更新地址：未配置（请在构建时设置 UPDATE_BASE_URL）\n");
         }
-        boolean auto = UpdateManager.autoUpdateEnabled(this);
+        boolean auto = UpdateConfig.autoUpdateEnabled(this);
         sb.append("自动更新：").append(auto ? "开（每 6 小时检查）" : "关");
-        boolean pending = UpdateManager.hasPending(this);
+        boolean pending = UpdateConfig.hasPending(this);
         if (pending) {
-            sb.append("\n待安装：v").append(UpdateManager.pendingVersionName(this))
+            sb.append("\n待安装：v").append(UpdateConfig.pendingVersionName(this))
                     .append("（已下载并通过校验）");
         }
         statusView.setText(sb.toString());
@@ -133,7 +133,7 @@ public class SoftwareUpdateActivity extends Activity {
                 : getString(R.string.btn_update_auto_off));
         btnInstall.setEnabled(pending && !updateBusy);
         btnInstall.setText(pending
-                ? "安装 v" + UpdateManager.pendingVersionName(this)
+                ? "安装 v" + UpdateConfig.pendingVersionName(this)
                 : getString(R.string.btn_install_update));
     }
 
@@ -142,19 +142,19 @@ public class SoftwareUpdateActivity extends Activity {
             toast("更新任务进行中…");
             return;
         }
-        if (UpdateManager.hasPending(this)) {
+        if (UpdateConfig.hasPending(this)) {
             promptInstall();
             return;
         }
-        if (!UpdateManager.isConfigured()) {
-            AppLog.w("未配置更新地址：请在构建时设置 UPDATE_BASE_URL");
+        if (!UpdateConfig.isConfigured()) {
+            AppLog.w("未配置更新地址：请在构建时设置 UPDATE_BASE_URL", AppLog.CATEGORY_UPDATE);
             toast("未配置更新地址");
             return;
         }
         updateBusy = true;
         btnCheck.setEnabled(false);
         btnCheck.setText("检查更新中…");
-        AppLog.i("手动检查更新");
+        AppLog.i("手动检查更新", AppLog.CATEGORY_UPDATE);
 
         new Thread(new Runnable() {
             @Override
@@ -165,7 +165,7 @@ public class SoftwareUpdateActivity extends Activity {
                     found = UpdateManager.checkOnly(SoftwareUpdateActivity.this);
                 } catch (Exception e) {
                     err = e.getMessage();
-                    AppLog.e("检查更新失败：" + err);
+                    AppLog.e("检查更新失败：" + err, AppLog.CATEGORY_UPDATE);
                 }
                 final UpdateManifest mf = found;
                 final String error = err;
@@ -179,7 +179,7 @@ public class SoftwareUpdateActivity extends Activity {
                         if (error != null) {
                             toast("检查更新失败：" + error);
                         } else if (mf == null) {
-                            toast("已是最新版本 v" + UpdateManager.installedVersionName(SoftwareUpdateActivity.this));
+                            toast("已是最新版本 v" + UpdateConfig.installedVersionName(SoftwareUpdateActivity.this));
                         } else {
                             showUpdateDialog(mf);
                         }
@@ -223,7 +223,7 @@ public class SoftwareUpdateActivity extends Activity {
         btnCheck.setEnabled(false);
         btnCheck.setText("更新中…");
         btnInstall.setEnabled(false);
-        AppLog.i("开始准备更新 v" + m.versionName);
+        AppLog.i("开始准备更新 v" + m.versionName, AppLog.CATEGORY_UPDATE);
 
         new Thread(new Runnable() {
             @Override
@@ -233,7 +233,7 @@ public class SoftwareUpdateActivity extends Activity {
                     UpdateManager.prepareUpdate(SoftwareUpdateActivity.this, m, false);
                 } catch (Exception e) {
                     err = e.getMessage();
-                    AppLog.e("准备更新失败：" + err);
+                    AppLog.e("准备更新失败：" + err, AppLog.CATEGORY_UPDATE);
                 }
                 final String error = err;
                 ui.post(new Runnable() {
@@ -255,7 +255,7 @@ public class SoftwareUpdateActivity extends Activity {
     }
 
     private void promptInstall() {
-        String v = UpdateManager.pendingVersionName(this);
+        String v = UpdateConfig.pendingVersionName(this);
         new AlertDialog.Builder(this)
                 .setTitle("安装已下载的更新")
                 .setMessage("新版本 v" + v + " 已下载并通过校验，是否安装？\n安装时系统会弹出确认提示。")
@@ -270,7 +270,7 @@ public class SoftwareUpdateActivity extends Activity {
     }
 
     private void installNow() {
-        AppLog.i("开始安装更新，等待系统确认");
+        AppLog.i("开始安装更新，等待系统确认", AppLog.CATEGORY_UPDATE);
         new Thread(new Runnable() {
             @Override
             public void run() {

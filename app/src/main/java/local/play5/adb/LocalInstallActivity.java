@@ -63,7 +63,7 @@ public class LocalInstallActivity extends Activity {
                 confirmLocalInstall(localAdapter.getItem(position));
             }
         });
-        AppLog.i("打开本地安装");
+        AppLog.i("打开本地安装", AppLog.CATEGORY_INSTALL);
     }
 
     @Override
@@ -119,7 +119,7 @@ public class LocalInstallActivity extends Activity {
                             localStatus.setTextColor(getResources().getColor(R.color.chart_other));
                             localStatus.setText(getString(R.string.software_local_adb_unavailable)
                                     + oneLine(err) + "\n" + getString(R.string.software_local_adb_hint));
-                            AppLog.w("扫描本地 APK 失败：" + err);
+                            AppLog.w("扫描本地 APK 失败：" + err, AppLog.CATEGORY_INSTALL);
                             return;
                         }
                         localAdapter.setData(found);
@@ -133,7 +133,7 @@ public class LocalInstallActivity extends Activity {
                         if (!localList.isFocused()) {
                             localList.setSelectionFromTop(0, 0);
                         }
-                        AppLog.i("本地安装：发现 " + (found == null ? 0 : found.size()) + " 个 APK");
+                        AppLog.i("本地安装：发现 " + (found == null ? 0 : found.size()) + " 个 APK", AppLog.CATEGORY_INSTALL);
                     }
                 });
             }
@@ -203,11 +203,11 @@ public class LocalInstallActivity extends Activity {
                     AdbSoftwareOps.deleteLocalApk(item.path);
                     ok = true;
                     result = getString(R.string.software_local_deleted, item.name);
-                    AppLog.i(result);
+                    AppLog.i(result, AppLog.CATEGORY_INSTALL);
                 } catch (Exception e) {
                     result = getString(R.string.software_local_delete_failed)
                             + oneLine(e.getMessage());
-                    AppLog.w(result);
+                    AppLog.w(result, AppLog.CATEGORY_INSTALL);
                 }
                 final String msg = result;
                 final boolean success = ok;
@@ -294,7 +294,7 @@ public class LocalInstallActivity extends Activity {
                         localStatus.setTextColor(getResources().getColor(
                                 success ? R.color.accent : R.color.chart_other));
                         localStatus.setText(msg);
-                        AppLog.i(msg.replace('\n', ' '));
+                        AppLog.i(msg.replace('\n', ' '), AppLog.CATEGORY_INSTALL);
                     }
                 });
             }

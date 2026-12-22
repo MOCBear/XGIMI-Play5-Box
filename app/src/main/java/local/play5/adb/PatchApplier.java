@@ -162,7 +162,7 @@ public final class PatchApplier {
             int n;
             while ((n = in.read(buf)) != -1) {
                 b.write(buf, 0, n);
-                if (b.size() > 4 * 1024 * 1024) {
+                if (b.size() > 2 * 1024 * 1024) {
                     throw new IOException("补丁元数据过大");
                 }
             }

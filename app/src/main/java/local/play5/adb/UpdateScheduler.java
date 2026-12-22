@@ -14,7 +14,7 @@ public final class UpdateScheduler {
     }
 
     public static void ensureScheduled(Context ctx) {
-        if (!UpdateManager.isConfigured() || !UpdateManager.autoUpdateEnabled(ctx)) {
+        if (!UpdateConfig.isConfigured() || !UpdateConfig.autoUpdateEnabled(ctx)) {
             return;
         }
         JobScheduler js = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
@@ -34,25 +34,26 @@ public final class UpdateScheduler {
         if (!exists) {
             try {
                 JobInfo job = new JobInfo.Builder(UpdateJobService.JOB_PERIODIC,
-                        new ComponentName(ctx, UpdateJobService.class))
+                        new ComponentName(ctx.getPackageName(),
+                                "local.play5.adb.UpdateJobService"))
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                         .setPeriodic(PERIOD_MS)
                         .setPersisted(true)
                         .build();
                 js.schedule(job);
-                AppLog.i("已安排自动更新：每 6 小时检查一次");
+                AppLog.i("已安排自动更新：每 6 小时检查一次", AppLog.CATEGORY_UPDATE);
             } catch (Exception e) {
-                AppLog.w("安排周期更新失败：" + e.getMessage());
+                AppLog.w("安排周期更新失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
             }
         }
         requestImmediateIfDue(ctx);
     }
 
     public static void requestImmediateIfDue(Context ctx) {
-        if (!UpdateManager.isConfigured() || !UpdateManager.autoUpdateEnabled(ctx)) {
+        if (!UpdateConfig.isConfigured() || !UpdateConfig.autoUpdateEnabled(ctx)) {
             return;
         }
-        long last = UpdateManager.lastCheck(ctx);
+        long last = UpdateConfig.lastCheck(ctx);
         if (last > 0 && System.currentTimeMillis() - last < PERIOD_MS) {
             return;
         }
@@ -74,13 +75,14 @@ public final class UpdateScheduler {
         }
         try {
             JobInfo job = new JobInfo.Builder(UpdateJobService.JOB_ONCE,
-                    new ComponentName(ctx, UpdateJobService.class))
+                    new ComponentName(ctx.getPackageName(),
+                            "local.play5.adb.UpdateJobService"))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setBackoffCriteria(60_000L, JobInfo.BACKOFF_POLICY_LINEAR)
                     .build();
             js.schedule(job);
         } catch (Exception e) {
-            AppLog.w("安排立即更新检查失败：" + e.getMessage());
+            AppLog.w("安排立即更新检查失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
         }
     }
 

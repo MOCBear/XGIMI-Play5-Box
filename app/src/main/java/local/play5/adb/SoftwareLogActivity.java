@@ -73,7 +73,7 @@ public class SoftwareLogActivity extends Activity {
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 AppLog.clear(SoftwareLogActivity.this);
-                                AppLog.i("运行日志已清空");
+                                AppLog.i("运行日志已清空", AppLog.CATEGORY_OTHER);
                                 lastLog = "";
                                 refreshLog();
                                 Toast.makeText(SoftwareLogActivity.this,
@@ -98,20 +98,20 @@ public class SoftwareLogActivity extends Activity {
         }
         updateCategoryButtons();
         findViewById(R.id.btn_cat_all).requestFocus();
-        AppLog.i("打开软件日志");
+        AppLog.i("打开软件日志", AppLog.CATEGORY_OTHER);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        AppLog.i("软件日志界面显示");
+        AppLog.i("软件日志界面显示", AppLog.CATEGORY_OTHER);
         ui.removeCallbacks(logTicker);
         ui.post(logTicker);
     }
 
     @Override
     protected void onPause() {
-        AppLog.i("软件日志界面隐藏");
+        AppLog.i("软件日志界面隐藏", AppLog.CATEGORY_OTHER);
         ui.removeCallbacks(logTicker);
         super.onPause();
     }

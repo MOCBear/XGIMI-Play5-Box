@@ -28,18 +28,18 @@ public class BootReceiver extends BroadcastReceiver {
         try {
             UpdateScheduler.ensureScheduled(context);
         } catch (Exception e) {
-            AppLog.w("开机安排更新任务失败：" + e.getMessage());
+            AppLog.w("开机安排更新任务失败：" + e.getMessage(), AppLog.CATEGORY_ADB);
         }
 
         SharedPreferences prefs = context.getSharedPreferences("play5adb", Context.MODE_PRIVATE);
         if (!prefs.getBoolean("boot_restore", true)) {
-            AppLog.i("开机广播：自动恢复 ADB 已关闭");
+            AppLog.i("开机广播：自动恢复 ADB 已关闭", AppLog.CATEGORY_ADB);
             return;
         }
 
         final Context app = context.getApplicationContext();
         final PendingResult pending = goAsync();
-        AppLog.i("开机广播：准备自动恢复 ADB");
+        AppLog.i("开机广播：准备自动恢复 ADB", AppLog.CATEGORY_ADB);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -50,16 +50,16 @@ public class BootReceiver extends BroadcastReceiver {
                     AdbEngine.Status st = AdbEngine.probeStatus();
                     if (st.reachable) {
                         AppLog.i("开机广播：检测到网络 ADB 已存在（端口 " + st.port
-                                + "），跳过恢复");
+                                + "），跳过恢复", AppLog.CATEGORY_ADB);
                         return;
                     }
                     AdbEngine.Report r = AdbEngine.enable(true);
                     if (!r.log.isEmpty()) {
-                        AppLog.i(r.log);
+                        AppLog.i(r.log, AppLog.CATEGORY_ADB);
                     }
                     AdbEngine.saveReport(app, r);
                 } catch (Exception e) {
-                    AppLog.w("开机自动恢复异常：" + e.getMessage());
+                    AppLog.w("开机自动恢复异常：" + e.getMessage(), AppLog.CATEGORY_ADB);
                 } finally {
                     pending.finish();
                 }

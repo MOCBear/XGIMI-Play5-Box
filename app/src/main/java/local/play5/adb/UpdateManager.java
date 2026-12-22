@@ -131,12 +131,12 @@ public final class UpdateManager {
             UpdateManifest m = fetchManifest(ctx);
             int cur = installedVersionCode(ctx);
             AppLog.i("检查更新：服务器 v" + m.versionName + "（" + m.versionCode
-                    + "），当前 v" + installedVersionName(ctx) + "（" + cur + "）");
+                    + "），当前 v" + installedVersionName(ctx) + "（" + cur + "）", AppLog.CATEGORY_UPDATE);
             if (m.versionCode <= cur) {
-                AppLog.i("已是最新版本");
+                AppLog.i("已是最新版本", AppLog.CATEGORY_UPDATE);
                 return null;
             }
-            AppLog.i("发现新版本 v" + m.versionName + "（" + m.versionCode + "）");
+            AppLog.i("发现新版本 v" + m.versionName + "（" + m.versionCode + "）", AppLog.CATEGORY_UPDATE);
             return m;
         }
     }
@@ -188,10 +188,10 @@ public final class UpdateManager {
                 try {
                     verifyApk(ctx, target, m);
                     setPending(ctx, target, m);
-                    AppLog.i("复用已下载的更新包 v" + m.versionName);
+                    AppLog.i("复用已下载的更新包 v" + m.versionName, AppLog.CATEGORY_UPDATE);
                     return target;
                 } catch (Exception e) {
-                    AppLog.w("已存在的更新包校验失败，重新下载：" + e.getMessage());
+                    AppLog.w("已存在的更新包校验失败，重新下载：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
                     target.delete();
                 }
             }
@@ -209,7 +209,7 @@ public final class UpdateManager {
                         || m.patchSize < m.apkSize;
                 if (baseMatch && smaller) {
                     AppLog.i("使用增量补丁：" + m.patchFile
-                            + "（" + humanSize(m.patchSize) + "）");
+                            + "（" + humanSize(m.patchSize) + "）", AppLog.CATEGORY_UPDATE);
                     File patchFile = new File(dir, "patch-"
                             + m.patchBaseVersionCode + "-" + m.versionCode + ".p5patch");
                     try {
@@ -218,9 +218,9 @@ public final class UpdateManager {
                                 m.patchBaseSha256, m.apkSha256);
                         verifyApk(ctx, target, m);
                         patched = true;
-                        AppLog.i("补丁应用并校验通过");
+                        AppLog.i("补丁应用并校验通过", AppLog.CATEGORY_UPDATE);
                     } catch (Exception e) {
-                        AppLog.w("补丁更新失败，回退完整包：" + e.getMessage());
+                        AppLog.w("补丁更新失败，回退完整包：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
                         try {
                             target.delete();
                         } catch (Exception ignored) {
@@ -234,13 +234,13 @@ public final class UpdateManager {
                 } else {
                     AppLog.i(baseMatch
                             ? "补丁不比完整包小，使用完整包"
-                            : "当前版本与补丁基包不匹配，使用完整包");
+                            : "当前版本与补丁基包不匹配，使用完整包", AppLog.CATEGORY_UPDATE);
                 }
             }
 
             if (!patched) {
                 File full = new File(dir, "full-" + m.versionCode + ".apk");
-                AppLog.i("下载完整包：" + m.apk + "（" + humanSize(m.apkSize) + "）");
+                AppLog.i("下载完整包：" + m.apk + "（" + humanSize(m.apkSize) + "）", AppLog.CATEGORY_UPDATE);
                 try {
                     download(base() + m.apk, full, m.apkSha256, m.apkSize);
                     verifyApk(ctx, full, m);
@@ -262,7 +262,7 @@ public final class UpdateManager {
 
             verifyApk(ctx, target, m);
             setPending(ctx, target, m);
-            AppLog.i("更新 v" + m.versionName + " 已下载并通过校验，待安装");
+            AppLog.i("更新 v" + m.versionName + " 已下载并通过校验，待安装", AppLog.CATEGORY_UPDATE);
             return target;
         }
     }
@@ -362,7 +362,7 @@ public final class UpdateManager {
                 copyFile(tmp, out);
                 tmp.delete();
             }
-            AppLog.i("下载完成：" + out.getName() + "（" + humanSize(total) + "）");
+            AppLog.i("下载完成：" + out.getName() + "（" + humanSize(total) + "）", AppLog.CATEGORY_UPDATE);
         } finally {
             try {
                 if (tmp.exists()) {
@@ -503,7 +503,7 @@ public final class UpdateManager {
                 }
             }
             clearPending(ctx);
-            AppLog.i("已清理旧版本的待安装更新");
+            AppLog.i("已清理旧版本的待安装更新", AppLog.CATEGORY_UPDATE);
         } else if (path != null && !path.isEmpty() && !new File(path).exists()) {
             clearPending(ctx);
         }
@@ -519,14 +519,14 @@ public final class UpdateManager {
      */
     public static boolean installPending(Context ctx) {
         if (!hasPending(ctx)) {
-            AppLog.w("没有待安装的更新");
+            AppLog.w("没有待安装的更新", AppLog.CATEGORY_UPDATE);
             return false;
         }
         File apk = new File(prefs(ctx).getString(K_PENDING_APK, ""));
         if (Build.VERSION.SDK_INT >= 26) {
             try {
                 if (!ctx.getPackageManager().canRequestPackageInstalls()) {
-                    AppLog.w("尚未允许安装未知应用，正在打开系统设置");
+                    AppLog.w("尚未允许安装未知应用，正在打开系统设置", AppLog.CATEGORY_UPDATE);
                     Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + ctx.getPackageName()));
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -534,7 +534,7 @@ public final class UpdateManager {
                     return false;
                 }
             } catch (Exception e) {
-                AppLog.w("检查安装权限失败：" + e.getMessage());
+                AppLog.w("检查安装权限失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
             }
         }
         PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
@@ -567,7 +567,7 @@ public final class UpdateManager {
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, intent,
                         PendingIntent.FLAG_UPDATE_CURRENT);
                 session.commit(pi.getIntentSender());
-                AppLog.i("已提交安装会话，等待系统安装确认");
+                AppLog.i("已提交安装会话，等待系统安装确认", AppLog.CATEGORY_UPDATE);
             } finally {
                 try {
                     session.close();
@@ -576,7 +576,7 @@ public final class UpdateManager {
             }
             return true;
         } catch (Exception e) {
-            AppLog.e("提交安装会话失败：" + e.getMessage());
+            AppLog.e("提交安装会话失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
             if (sessionId >= 0) {
                 try {
                     installer.abandonSession(sessionId);
@@ -633,9 +633,9 @@ public final class UpdateManager {
                 .setContentIntent(pi);
         try {
             nm.notify(2001, b.build());
-            AppLog.i("已发送更新通知");
+            AppLog.i("已发送更新通知", AppLog.CATEGORY_UPDATE);
         } catch (Exception e) {
-            AppLog.w("发送更新通知失败：" + e.getMessage());
+            AppLog.w("发送更新通知失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
         }
     }
 
@@ -661,9 +661,9 @@ public final class UpdateManager {
                 .setContentIntent(pi);
         try {
             nm.notify(2002, b.build());
-            AppLog.i("已发送安装确认通知");
+            AppLog.i("已发送安装确认通知", AppLog.CATEGORY_UPDATE);
         } catch (Exception e) {
-            AppLog.w("发送安装确认通知失败：" + e.getMessage());
+            AppLog.w("发送安装确认通知失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
         }
     }
 

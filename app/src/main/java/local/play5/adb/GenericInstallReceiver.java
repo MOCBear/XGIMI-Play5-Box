@@ -20,20 +20,20 @@ public class GenericInstallReceiver extends BroadcastReceiver {
                 PackageInstaller.STATUS_FAILURE);
         String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            AppLog.i("等待用户确认安装 APK");
+            AppLog.i("等待用户确认安装 APK", AppLog.CATEGORY_INSTALL);
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     context.startActivity(confirm);
                 } catch (Exception e) {
-                    AppLog.w("无法打开系统安装确认界面：" + e.getMessage());
+                    AppLog.w("无法打开系统安装确认界面：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
                 }
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
-            AppLog.i("应用安装成功");
+            AppLog.i("应用安装成功", AppLog.CATEGORY_INSTALL);
         } else {
-            AppLog.e("应用安装未完成：" + (msg == null ? ("status=" + status) : msg));
+            AppLog.e("应用安装未完成：" + (msg == null ? ("status=" + status) : msg), AppLog.CATEGORY_INSTALL);
         }
     }
 }

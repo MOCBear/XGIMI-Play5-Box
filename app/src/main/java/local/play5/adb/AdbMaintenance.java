@@ -82,21 +82,21 @@ public final class AdbMaintenance {
             }
             if (isUserDisabled(context)) {
                 if (!skipNoted) {
-                    AppLog.i("自动维护：用户已主动关闭网络 ADB，跳过自动恢复");
+                    AppLog.i("自动维护：用户已主动关闭网络 ADB，跳过自动恢复", AppLog.CATEGORY_OTHER);
                     skipNoted = true;
                 }
                 return;
             }
             if (status.localAuthRequired) {
                 if (!skipNoted) {
-                    AppLog.i("自动维护：网络 ADB 需要授权，跳过自动重启 adbd");
+                    AppLog.i("自动维护：网络 ADB 需要授权，跳过自动重启 adbd", AppLog.CATEGORY_OTHER);
                     skipNoted = true;
                 }
                 return;
             }
             if (attempts >= MAX_ATTEMPTS) {
                 if (!skipNoted) {
-                    AppLog.w("自动维护：本次掉线已尝试 " + MAX_ATTEMPTS + " 次，暂不再恢复");
+                    AppLog.w("自动维护：本次掉线已尝试 " + MAX_ATTEMPTS + " 次，暂不再恢复", AppLog.CATEGORY_OTHER);
                     skipNoted = true;
                 }
                 return;
@@ -115,19 +115,19 @@ public final class AdbMaintenance {
             return;
         }
         AppLog.i("自动维护：检测到网络 ADB 断开，尝试恢复（第 "
-                + attemptNumber + " 次，端口 " + port + "）");
+                + attemptNumber + " 次，端口 " + port + "）", AppLog.CATEGORY_OTHER);
         try {
             AdbEngine.Report r = AdbEngine.enable(true);
             if (!r.log.isEmpty()) {
-                AppLog.i(r.log);
+                AppLog.i(r.log, AppLog.CATEGORY_OTHER);
             }
             if (r.ok) {
-                AppLog.i("自动维护成功：网络 ADB 已恢复（端口 " + r.port + "）");
+                AppLog.i("自动维护成功：网络 ADB 已恢复（端口 " + r.port + "）", AppLog.CATEGORY_OTHER);
             } else {
-                AppLog.w("自动维护失败：" + r.summary.replace('\n', ' '));
+                AppLog.w("自动维护失败：" + r.summary.replace('\n', ' '), AppLog.CATEGORY_OTHER);
             }
         } catch (Exception e) {
-            AppLog.w("自动维护异常：" + e);
+            AppLog.w("自动维护异常：" + e, AppLog.CATEGORY_OTHER);
         } finally {
             AdbPortResolver.invalidate();
             synchronized (LOCK) {

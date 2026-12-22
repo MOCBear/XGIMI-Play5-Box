@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="46dp"
+    android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="46dp"
     android:orientation="horizontal"
     android:paddingLeft="2dp"
-    android:paddingRight="2dp">
+    android:paddingRight="2dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="3"
+        android:layout_weight="4.4"
         android:orientation="vertical">
 
         <TextView
@@ -33,29 +36,62 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/proc_start"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.6"
+        android:gravity="end"
+        android:singleLine="true"
+        android:textColor="@color/text_dim"
+        android:textSize="11sp" />
+
+    <TextView
         android:id="@+id/proc_pid"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
+        android:layout_weight="0.75"
         android:gravity="end"
+        android:singleLine="true"
         android:textColor="@color/text"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/proc_cpu"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1.2"
+        android:layout_weight="0.95"
         android:gravity="end"
+        android:singleLine="true"
         android:textColor="@color/text"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/proc_mem"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1.2"
+        android:layout_weight="1.05"
         android:gravity="end"
+        android:singleLine="true"
         android:textColor="@color/text"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/proc_tx"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.15"
+        android:gravity="end"
+        android:singleLine="true"
+        android:textColor="@color/text_dim"
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/proc_rx"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.15"
+        android:gravity="end"
+        android:singleLine="true"
+        android:textColor="@color/text_dim"
+        android:textSize="11sp" />
 </LinearLayout>

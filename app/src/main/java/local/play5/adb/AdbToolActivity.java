@@ -65,7 +65,7 @@ public class AdbToolActivity extends Activity {
         developerOptionsIntent = DeveloperOptions.resolve(this);
         if (developerOptionsIntent == null) {
             rowDev.setVisibility(View.GONE);
-            AppLog.i("此固件未提供开发者选项，隐藏按钮");
+            AppLog.i("此固件未提供开发者选项，隐藏按钮", AppLog.CATEGORY_ADB);
         }
 
         btnEnable.setOnClickListener(new View.OnClickListener() {
@@ -98,7 +98,7 @@ public class AdbToolActivity extends Activity {
                 boolean next = !prefs.getBoolean(KEY_BOOT, true);
                 prefs.edit().putBoolean(KEY_BOOT, next).apply();
                 refreshBootButton();
-                AppLog.i("开机自动恢复 ADB：" + (next ? "开" : "关"));
+                AppLog.i("开机自动恢复 ADB：" + (next ? "开" : "关"), AppLog.CATEGORY_ADB);
                 toast(next ? "已开启：开机后自动尝试恢复 ADB" : "已关闭：开机不再自动尝试");
             }
         });
@@ -130,7 +130,7 @@ public class AdbToolActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
         }
 
-        AppLog.i("打开 ADB 工具");
+        AppLog.i("打开 ADB 工具", AppLog.CATEGORY_ADB);
 
         btnEnable.requestFocus();
         prepareOnOpen();
@@ -139,14 +139,14 @@ public class AdbToolActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        AppLog.i("ADB 工具界面显示");
+        AppLog.i("ADB 工具界面显示", AppLog.CATEGORY_ADB);
         refreshAutoButton();
         ConnectionMonitor.start(this);
     }
 
     @Override
     protected void onPause() {
-        AppLog.i("ADB 工具界面隐藏");
+        AppLog.i("ADB 工具界面隐藏", AppLog.CATEGORY_ADB);
         ConnectionMonitor.stop();
         super.onPause();
     }
@@ -190,7 +190,7 @@ public class AdbToolActivity extends Activity {
     private void prepareOnOpen() {
         setBusy(true);
         statusView.setText("正在检查网络 ADB…");
-        AppLog.i("ADB 工具：检查网络 ADB 状态");
+        AppLog.i("ADB 工具：检查网络 ADB 状态", AppLog.CATEGORY_ADB);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -199,13 +199,13 @@ public class AdbToolActivity extends Activity {
                 final AdbEngine.Report report = st.reachable ? AdbEngine.check() : null;
                 final String secure = st.reachable ? AdbEngine.prop("ro.adb.secure") : "";
                 if (report != null && !report.log.isEmpty()) {
-                    AppLog.i(report.log);
+                    AppLog.i(report.log, AppLog.CATEGORY_ADB);
                 }
                 if (st.reachable) {
                     AppLog.i("ADB 工具：检测到网络 ADB 已连接（端口 " + st.port
-                            + "），跳过自动开启");
+                            + "），跳过自动开启", AppLog.CATEGORY_ADB);
                 } else if (suppressed) {
-                    AppLog.i("ADB 工具：用户已主动关闭网络 ADB，跳过自动开启");
+                    AppLog.i("ADB 工具：用户已主动关闭网络 ADB，跳过自动开启", AppLog.CATEGORY_ADB);
                 }
                 ui.post(new Runnable() {
                     @Override
@@ -236,7 +236,7 @@ public class AdbToolActivity extends Activity {
         AdbMaintenance.setUserDisabled(AdbToolActivity.this, false);
         setBusy(true);
         statusView.setText("正在开启网络 ADB…");
-        AppLog.i("操作：一键开启网络 ADB");
+        AppLog.i("操作：一键开启网络 ADB", AppLog.CATEGORY_ADB);
 
         new Thread(new Runnable() {
             @Override
@@ -244,7 +244,7 @@ public class AdbToolActivity extends Activity {
                 final AdbEngine.Report r = AdbEngine.enable();
                 final String secure = AdbEngine.prop("ro.adb.secure");
                 if (!r.log.isEmpty()) {
-                    AppLog.i(r.log);
+                    AppLog.i(r.log, AppLog.CATEGORY_ADB);
                 }
                 AdbEngine.saveReport(AdbToolActivity.this, r);
                 ui.post(new Runnable() {
@@ -267,14 +267,14 @@ public class AdbToolActivity extends Activity {
         }
         setBusy(true);
         statusView.setText("正在检查…");
-        AppLog.i("操作：检查状态");
+        AppLog.i("操作：检查状态", AppLog.CATEGORY_ADB);
 
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final AdbEngine.Report r = AdbEngine.check();
                 if (!r.log.isEmpty()) {
-                    AppLog.i(r.log);
+                    AppLog.i(r.log, AppLog.CATEGORY_ADB);
                 }
                 ui.post(new Runnable() {
                     @Override
@@ -295,14 +295,14 @@ public class AdbToolActivity extends Activity {
         AdbMaintenance.setUserDisabled(AdbToolActivity.this, true);
         setBusy(true);
         statusView.setText("正在关闭网络 ADB…");
-        AppLog.i("操作：关闭网络 ADB");
+        AppLog.i("操作：关闭网络 ADB", AppLog.CATEGORY_ADB);
 
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final AdbEngine.Report r = AdbEngine.disable();
                 if (!r.log.isEmpty()) {
-                    AppLog.i(r.log);
+                    AppLog.i(r.log, AppLog.CATEGORY_ADB);
                 }
                 AdbEngine.saveReport(AdbToolActivity.this, r);
                 ui.post(new Runnable() {
@@ -322,7 +322,7 @@ public class AdbToolActivity extends Activity {
         }
         setBusy(true);
         statusView.setText("正在重启 Android 框架…");
-        AppLog.i("操作：重启 Android 框架以自动授权");
+        AppLog.i("操作：重启 Android 框架以自动授权", AppLog.CATEGORY_ADB);
         prefs.edit().putLong(KEY_PENDING, System.currentTimeMillis()).apply();
 
         new Thread(new Runnable() {
@@ -333,7 +333,7 @@ public class AdbToolActivity extends Activity {
                     prefs.edit().remove(KEY_PENDING).apply();
                 }
                 if (!r.log.isEmpty()) {
-                    AppLog.i(r.log);
+                    AppLog.i(r.log, AppLog.CATEGORY_ADB);
                 }
                 AdbEngine.saveReport(AdbToolActivity.this, r);
                 ui.post(new Runnable() {
@@ -370,7 +370,7 @@ public class AdbToolActivity extends Activity {
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 prefs.edit().putBoolean(KEY_AUTO_AUTH, isChecked).apply();
                 refreshAutoButton();
-                AppLog.i("自动授权提示：" + (isChecked ? "开" : "关"));
+                AppLog.i("自动授权提示：" + (isChecked ? "开" : "关"), AppLog.CATEGORY_ADB);
                 toast(isChecked
                         ? "已开启：ro.adb.secure=1 时将提示重启框架自动放行 ADB"
                         : "已关闭：不会自动提示重启框架");
@@ -484,7 +484,7 @@ public class AdbToolActivity extends Activity {
             if (rowDev != null) {
                 rowDev.setVisibility(View.GONE);
             }
-            AppLog.w("此固件未提供开发者选项");
+            AppLog.w("此固件未提供开发者选项", AppLog.CATEGORY_ADB);
             toast("此固件未提供开发者选项");
             return;
         }
@@ -495,7 +495,7 @@ public class AdbToolActivity extends Activity {
         devBusy = true;
         btnDev.setEnabled(false);
         toast("正在开启系统开发者选项…");
-        AppLog.i("开发者选项未开启，尝试通过本地 ADB 开启");
+        AppLog.i("开发者选项未开启，尝试通过本地 ADB 开启", AppLog.CATEGORY_ADB);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -517,11 +517,11 @@ public class AdbToolActivity extends Activity {
                         devBusy = false;
                         btnDev.setEnabled(!busy);
                         if (success) {
-                            AppLog.i("开发者选项：已通过本地 ADB 开启");
+                            AppLog.i("开发者选项：已通过本地 ADB 开启", AppLog.CATEGORY_ADB);
                             toast("已开启系统开发者选项");
                         } else {
                             AppLog.w("开发者选项：开启失败"
-                                    + (err.isEmpty() ? "" : ("：" + err)));
+                                    + (err.isEmpty() ? "" : ("：" + err)), AppLog.CATEGORY_ADB);
                             toast("未能开启系统开发者选项"
                                     + (err.isEmpty() ? "" : "：" + err)
                                     + "，仍尝试打开设置页面");
@@ -539,7 +539,7 @@ public class AdbToolActivity extends Activity {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(launch);
         } catch (Exception e) {
-            AppLog.w("打开开发者选项失败：" + e.getMessage());
+            AppLog.w("打开开发者选项失败：" + e.getMessage(), AppLog.CATEGORY_ADB);
             toast("无法打开开发者选项页面");
         }
     }

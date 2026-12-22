@@ -42,9 +42,10 @@ public final class ApkUploadServer {
 
     private final Context context;
     private final String token;
-    private final Listener listener;
+    private volatile Listener listener;
 
     private ServerSocket serverSocket;
+    private volatile Socket activeSocket;
     private Thread thread;
     private volatile boolean running;
     private int port;
@@ -89,6 +90,15 @@ public final class ApkUploadServer {
             }
         } catch (Exception ignored) {
         }
+        Socket active = activeSocket;
+        if (active != null) {
+            try {
+                active.close();
+            } catch (Exception ignored) {
+            }
+            activeSocket = null;
+        }
+        listener = null;
         if (thread != null) {
             thread.interrupt();
         }
@@ -113,17 +123,24 @@ public final class ApkUploadServer {
             Socket socket = null;
             try {
                 socket = serverSocket.accept();
+                activeSocket = socket;
+                if (!running) {
+                    return;
+                }
                 socket.setSoTimeout(120000);
                 handle(socket);
             } catch (IOException e) {
                 if (running) {
-                    AppLog.w("上传服务异常：" + e.getMessage());
+                    AppLog.w("上传服务异常：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
                 }
             } catch (Exception e) {
                 if (running) {
-                    AppLog.e("上传处理异常：" + e.getMessage());
+                    AppLog.e("上传处理异常：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
                 }
             } finally {
+                if (activeSocket == socket) {
+                    activeSocket = null;
+                }
                 closeQuiet(socket);
             }
         }
@@ -194,16 +211,16 @@ public final class ApkUploadServer {
         if (fileName.isEmpty()) {
             fileName = "upload.apk";
         }
-        listener.onApkInfo(null, null, 0L, null);
+        notifyApkInfo(null, null, 0L, null);
         if (!fileName.toLowerCase(Locale.US).endsWith(".apk")) {
             String msg = "只允许上传 APK 安装包文件（.apk）";
-            listener.onResult(false, msg);
-            AppLog.w("扫码安装：拒绝非 APK 文件 " + fileName);
+            notifyResult(false, msg);
+            AppLog.w("扫码安装：拒绝非 APK 文件 " + fileName, AppLog.CATEGORY_INSTALL);
             respond(out, 415, "text/plain; charset=utf-8", msg);
             return;
         }
-        listener.onStatus("正在接收手机上传：" + fileName);
-        AppLog.i("扫码安装：开始接收 " + fileName + "（" + length + " 字节）");
+        notifyStatus("正在接收手机上传：" + fileName);
+        AppLog.i("扫码安装：开始接收 " + fileName + "（" + length + " 字节）", AppLog.CATEGORY_INSTALL);
 
         File temp = new File(context.getCacheDir(),
                 "upload_" + System.currentTimeMillis() + ".apk");
@@ -232,13 +249,13 @@ public final class ApkUploadServer {
                     .getPackageArchiveInfo(temp.getAbsolutePath(), 0);
             if (pi == null || pi.applicationInfo == null || pi.packageName == null) {
                 String msg = "不是有效的 APK 安装包，已拒绝上传";
-                listener.onResult(false, msg);
+                notifyResult(false, msg);
                 respond(out, 200, "text/plain; charset=utf-8", msg);
                 return;
             }
             if (context.getPackageName().equals(pi.packageName)) {
                 String msg = "不能通过扫码安装工具箱自身，请在“增强功能”中更新";
-                listener.onResult(false, msg);
+                notifyResult(false, msg);
                 respond(out, 200, "text/plain; charset=utf-8", msg);
                 return;
             }
@@ -256,12 +273,12 @@ public final class ApkUploadServer {
                 icon = drawableToBitmap(ai.loadIcon(context.getPackageManager()));
             } catch (Exception ignored) {
             }
-            listener.onApkInfo(label, pi.versionName, length, icon);
+            notifyApkInfo(label, pi.versionName, length, icon);
             String ver = pi.versionName == null ? "" : " v" + pi.versionName;
             String message;
             boolean ok;
-            listener.onStatus("APK 已接收：" + label + ver + "，正在安装…");
-            AppLog.i("扫码安装：APK " + label + ver + "（" + pi.packageName + "）");
+            notifyStatus("APK 已接收：" + label + ver + "，正在安装…");
+            AppLog.i("扫码安装：APK " + label + ver + "（" + pi.packageName + "）", AppLog.CATEGORY_INSTALL);
 
             String adbOut = null;
             boolean adbAttempted = false;
@@ -270,7 +287,7 @@ public final class ApkUploadServer {
                 adbOut = AdbSoftwareOps.install(temp,
                         "play5_upload_" + System.currentTimeMillis() + ".apk");
             } catch (IOException e) {
-                AppLog.w("扫码安装：本地 ADB 不可用，改用系统安装确认：" + e.getMessage());
+                AppLog.w("扫码安装：本地 ADB 不可用，改用系统安装确认：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
             }
 
             if (adbAttempted && adbOut != null) {
@@ -291,13 +308,13 @@ public final class ApkUploadServer {
                     ok = false;
                 }
             }
-            listener.onResult(ok, message);
-            AppLog.i("扫码安装：" + message);
+            notifyResult(ok, message);
+            AppLog.i("扫码安装：" + message, AppLog.CATEGORY_INSTALL);
             respond(out, 200, "text/plain; charset=utf-8", message);
         } catch (IOException e) {
             String msg = "上传/安装失败：" + oneLine(e.getMessage());
-            listener.onResult(false, msg);
-            AppLog.e("扫码安装失败：" + e.getMessage());
+            notifyResult(false, msg);
+            AppLog.e("扫码安装失败：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
             try {
                 respond(out, 200, "text/plain; charset=utf-8", msg);
             } catch (Exception ignored) {
@@ -486,6 +503,28 @@ public final class ApkUploadServer {
                 s.close();
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    private void notifyStatus(String message) {
+        Listener l = listener;
+        if (running && l != null) {
+            l.onStatus(message);
+        }
+    }
+
+    private void notifyResult(boolean ok, String message) {
+        Listener l = listener;
+        if (running && l != null) {
+            l.onResult(ok, message);
+        }
+    }
+
+    private void notifyApkInfo(String appName, String versionName, long sizeBytes,
+                               Bitmap icon) {
+        Listener l = listener;
+        if (running && l != null) {
+            l.onApkInfo(appName, versionName, sizeBytes, icon);
         }
     }
 }

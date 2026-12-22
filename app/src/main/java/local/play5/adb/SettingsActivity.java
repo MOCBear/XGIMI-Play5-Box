@@ -47,7 +47,7 @@ public class SettingsActivity extends Activity {
             public void onClick(View v) {
                 boolean next = !prefs.getBoolean("boot_restore", true);
                 prefs.edit().putBoolean("boot_restore", next).apply();
-                AppLog.i("设置：开机自动恢复 ADB=" + (next ? "开" : "关"));
+                AppLog.i("设置：开机自动恢复 ADB=" + (next ? "开" : "关"), AppLog.CATEGORY_SETTINGS);
                 refresh();
                 toast(next ? "已开启：开机后自动尝试恢复 ADB" : "已关闭：开机不再自动尝试");
             }
@@ -57,7 +57,7 @@ public class SettingsActivity extends Activity {
             public void onClick(View v) {
                 boolean next = !prefs.getBoolean("auto_authorize", true);
                 prefs.edit().putBoolean("auto_authorize", next).apply();
-                AppLog.i("设置：自动授权提示=" + (next ? "开" : "关"));
+                AppLog.i("设置：自动授权提示=" + (next ? "开" : "关"), AppLog.CATEGORY_SETTINGS);
                 refresh();
                 toast(next ? "已开启：ro.adb.secure=1 时提示重启框架"
                         : "已关闭：不再自动提示重启框架");
@@ -66,10 +66,10 @@ public class SettingsActivity extends Activity {
         btnAutoUpdate.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                boolean next = !UpdateManager.autoUpdateEnabled(SettingsActivity.this);
-                UpdateManager.setAutoUpdate(SettingsActivity.this, next);
+                boolean next = !UpdateConfig.autoUpdateEnabled(SettingsActivity.this);
+                UpdateConfig.setAutoUpdate(SettingsActivity.this, next);
                 UpdateScheduler.onAutoUpdateChanged(SettingsActivity.this, next);
-                AppLog.i("设置：自动更新=" + (next ? "开" : "关"));
+                AppLog.i("设置：自动更新=" + (next ? "开" : "关"), AppLog.CATEGORY_SETTINGS);
                 refresh();
                 toast(next ? "已开启自动更新（每 6 小时检查）" : "已关闭自动更新");
             }
@@ -80,7 +80,7 @@ public class SettingsActivity extends Activity {
                 startActivity(new Intent(SettingsActivity.this, SoftwareLogActivity.class));
             }
         });
-        AppLog.i("打开设置");
+        AppLog.i("打开设置", AppLog.CATEGORY_SETTINGS);
         refresh();
     }
 
@@ -95,13 +95,13 @@ public class SettingsActivity extends Activity {
                 ? "开机自动恢复：开" : "开机自动恢复：关");
         btnAutoAuth.setText(prefs.getBoolean("auto_authorize", true)
                 ? "自动授权提示：开" : "自动授权提示：关");
-        btnAutoUpdate.setText(UpdateManager.autoUpdateEnabled(this)
+        btnAutoUpdate.setText(UpdateConfig.autoUpdateEnabled(this)
                 ? "自动更新：开" : "自动更新：关");
         StringBuilder sb = new StringBuilder();
-        sb.append("版本：v").append(UpdateManager.installedVersionName(this))
-                .append("（").append(UpdateManager.installedVersionCode(this)).append("）\n");
-        sb.append("更新地址：").append(UpdateManager.isConfigured()
-                ? UpdateManager.base() : "未配置").append("\n");
+        sb.append("版本：v").append(UpdateConfig.installedVersionName(this))
+                .append("（").append(UpdateConfig.installedVersionCode(this)).append("）\n");
+        sb.append("更新地址：").append(UpdateConfig.isConfigured()
+                ? UpdateConfig.base() : "未配置").append("\n");
         sb.append("运行日志：App 内部 files/logs/app.log\n");
         sb.append("（最多 500 行；文件超过 256KB 轮转 app.log.1）\n");
         sb.append("软件日志：按来源分类查看（ADB / 安装 / 更新 / APK 权限 / 设置 / 其他）\n");

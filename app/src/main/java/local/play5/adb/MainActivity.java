@@ -62,13 +62,13 @@ public class MainActivity extends Activity {
         }
         findViewById(R.id.tile_monitor).requestFocus();
 
-        AppLog.i("打开工具箱主界面 v" + UpdateManager.installedVersionName(this));
+        AppLog.i("打开工具箱主界面 v" + UpdateConfig.installedVersionName(this), AppLog.CATEGORY_OTHER);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        AppLog.i("主界面显示");
+        AppLog.i("主界面显示", AppLog.CATEGORY_OTHER);
         ui.removeCallbacks(statusTicker);
         ui.post(statusTicker);
     }
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         ui.removeCallbacks(statusTicker);
-        AppLog.i("主界面隐藏");
+        AppLog.i("主界面隐藏", AppLog.CATEGORY_OTHER);
         super.onPause();
     }
 
@@ -119,8 +119,8 @@ public class MainActivity extends Activity {
                         } else {
                             adbState = "ADB：未开启";
                         }
-                        String upd = UpdateManager.isConfigured() ? "更新已配置" : "更新未配置";
-                        statusView.setText("v" + UpdateManager.installedVersionName(MainActivity.this)
+                        String upd = UpdateConfig.isConfigured() ? "更新已配置" : "更新未配置";
+                        statusView.setText("v" + UpdateConfig.installedVersionName(MainActivity.this)
                                 + " · " + upd + " · " + adbState);
                     }
                 });

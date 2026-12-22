@@ -17,17 +17,17 @@ public class UpdateJobService extends JobService {
     @Override
     public boolean onStartJob(final JobParameters params) {
         AppLog.init(getApplicationContext());
-        AppLog.i("自动更新任务开始（job=" + params.getJobId() + "）");
+        AppLog.i("自动更新任务开始（job=" + params.getJobId() + "）", AppLog.CATEGORY_UPDATE);
         worker = new Thread(new Runnable() {
             @Override
             public void run() {
                 boolean retry = false;
                 try {
                     Context ctx = getApplicationContext();
-                    if (!UpdateManager.isConfigured()) {
-                        AppLog.w("未配置更新地址，跳过自动更新");
-                    } else if (!UpdateManager.autoUpdateEnabled(ctx)) {
-                        AppLog.i("自动更新已关闭，跳过");
+                    if (!UpdateConfig.isConfigured()) {
+                        AppLog.w("未配置更新地址，跳过自动更新", AppLog.CATEGORY_UPDATE);
+                    } else if (!UpdateConfig.autoUpdateEnabled(ctx)) {
+                        AppLog.i("自动更新已关闭，跳过", AppLog.CATEGORY_UPDATE);
                     } else {
                         UpdateManifest m = UpdateManager.checkOnly(ctx);
                         if (m != null) {
@@ -38,7 +38,7 @@ public class UpdateJobService extends JobService {
                         }
                     }
                 } catch (Exception e) {
-                    AppLog.e("自动更新失败：" + e.getMessage());
+                    AppLog.e("自动更新失败：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
                     retry = params.getJobId() == JOB_ONCE;
                 } finally {
                     jobFinished(params, retry);
@@ -51,7 +51,7 @@ public class UpdateJobService extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
-        AppLog.i("自动更新任务被停止");
+        AppLog.i("自动更新任务被停止", AppLog.CATEGORY_UPDATE);
         Thread t = worker;
         if (t != null) {
             t.interrupt();

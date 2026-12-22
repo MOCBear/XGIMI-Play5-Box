@@ -1,6 +1,7 @@
 package local.play5.adb;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,10 +15,12 @@ import java.util.List;
 /** 已安装应用列表适配器。 */
 public final class AppListAdapter extends BaseAdapter {
 
+    private final Context context;
     private final LayoutInflater inflater;
     private final List<AppItem> items = new ArrayList<AppItem>();
 
     public AppListAdapter(Context context) {
+        this.context = context.getApplicationContext();
         inflater = LayoutInflater.from(context);
     }
 
@@ -59,7 +62,28 @@ public final class AppListAdapter extends BaseAdapter {
             h = (ViewHolder) convertView.getTag();
         }
         AppItem item = items.get(position);
-        h.icon.setImageDrawable(item.icon);
+        final ImageView icon = h.icon;
+        final String pkg = item.packageName;
+        icon.setTag(pkg);
+        Bitmap cached = AppIconCache.getCached(pkg);
+        if (cached != null) {
+            icon.setImageBitmap(cached);
+        } else {
+            icon.setImageResource(android.R.drawable.sym_def_app_icon);
+            AppIconCache.request(context, pkg, new AppIconCache.Callback() {
+                @Override
+                public void onIconLoaded(String packageName, Bitmap bitmap) {
+                    if (!pkg.equals(icon.getTag())) {
+                        return;
+                    }
+                    if (bitmap != null) {
+                        icon.setImageBitmap(bitmap);
+                    } else {
+                        icon.setImageResource(android.R.drawable.sym_def_app_icon);
+                    }
+                }
+            });
+        }
         h.label.setText(item.label);
         h.pkg.setText(item.packageName);
         String ver = item.versionName.isEmpty() ? "" : "v" + item.versionName;

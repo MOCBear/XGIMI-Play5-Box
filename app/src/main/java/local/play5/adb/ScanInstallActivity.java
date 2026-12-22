@@ -3,6 +3,9 @@ package local.play5.adb;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -66,7 +69,7 @@ public class ScanInstallActivity extends Activity {
                 startServer();
             }
         });
-        AppLog.i("打开扫码安装");
+        AppLog.i("打开扫码安装", AppLog.CATEGORY_INSTALL);
     }
 
     @Override
@@ -82,6 +85,7 @@ public class ScanInstallActivity extends Activity {
         sessionSeq++;
         starting = false;
         stopServer();
+        clearImages();
         super.onPause();
     }
 
@@ -89,7 +93,17 @@ public class ScanInstallActivity extends Activity {
     protected void onDestroy() {
         sessionSeq++;
         stopServer();
+        clearImages();
         super.onDestroy();
+    }
+
+    private void clearImages() {
+        if (qrView != null) {
+            qrView.setImageDrawable(null);
+        }
+        if (currentIcon != null) {
+            currentIcon.setImageDrawable(null);
+        }
     }
 
     private void stopServer() {
@@ -129,7 +143,7 @@ public class ScanInstallActivity extends Activity {
                     ApkUploadServer.Listener listener = new ApkUploadServer.Listener() {
                         @Override
                         public void onStatus(final String message) {
-                            AppLog.i("扫码安装：" + message);
+                            AppLog.i("扫码安装：" + message, AppLog.CATEGORY_INSTALL);
                             ui.post(new Runnable() {
                                 @Override
                                 public void run() {
@@ -144,7 +158,7 @@ public class ScanInstallActivity extends Activity {
 
                         @Override
                         public void onResult(final boolean ok, final String message) {
-                            AppLog.i("扫码安装：" + message);
+                            AppLog.i("扫码安装：" + message, AppLog.CATEGORY_INSTALL);
                             ui.post(new Runnable() {
                                 @Override
                                 public void run() {
@@ -192,7 +206,7 @@ public class ScanInstallActivity extends Activity {
                             setStatusViews(getString(R.string.scan_waiting),
                                     R.color.text_dim);
                             starting = false;
-                            AppLog.i("扫码安装服务已启动：" + url);
+                            AppLog.i("扫码安装服务已启动：" + url, AppLog.CATEGORY_INSTALL);
                         }
                     });
                 } catch (final Exception e) {
@@ -206,7 +220,7 @@ public class ScanInstallActivity extends Activity {
                                 starting = false;
                                 setStatusViews("启动上传服务失败：" + e.getMessage(),
                                         R.color.chart_other);
-                                AppLog.e("扫码安装服务启动失败：" + e.getMessage());
+                                AppLog.e("扫码安装服务启动失败：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
                             }
                         }
                     });
@@ -275,18 +289,22 @@ public class ScanInstallActivity extends Activity {
         int quiet = 4;
         int scale = 10;
         int pixels = (size + quiet * 2) * scale;
-        int[] argb = new int[pixels * pixels];
-        for (int y = 0; y < pixels; y++) {
-            for (int x = 0; x < pixels; x++) {
-                int mx = x / scale - quiet;
-                int my = y / scale - quiet;
-                boolean dark = mx >= 0 && my >= 0 && mx < size && my < size
-                        && qr.getModule(mx, my);
-                argb[y * pixels + x] = dark ? 0xFF000000 : 0xFFFFFFFF;
+        Bitmap bmp = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.RGB_565);
+        Canvas canvas = new Canvas(bmp);
+        canvas.drawColor(Color.WHITE);
+        Paint paint = new Paint();
+        paint.setColor(Color.BLACK);
+        paint.setStyle(Paint.Style.FILL);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                if (!qr.getModule(x, y)) {
+                    continue;
+                }
+                int left = (x + quiet) * scale;
+                int top = (y + quiet) * scale;
+                canvas.drawRect(left, top, left + scale, top + scale, paint);
             }
         }
-        Bitmap bmp = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
-        bmp.setPixels(argb, 0, pixels, 0, 0, pixels, pixels);
         return bmp;
     }
 }

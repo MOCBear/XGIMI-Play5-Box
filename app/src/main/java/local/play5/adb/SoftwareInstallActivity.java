@@ -47,6 +47,6 @@ public class SoftwareInstallActivity extends Activity {
             }
         });
         local.requestFocus();
-        AppLog.i("打开软件安装");
+        AppLog.i("打开软件安装", AppLog.CATEGORY_INSTALL);
     }
 }

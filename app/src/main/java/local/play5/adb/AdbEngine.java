@@ -21,6 +21,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -48,6 +52,24 @@ public final class AdbEngine {
     private static final String SETPROP = "/system/bin/setprop";
     private static final String GETPROP = "/system/bin/getprop";
     private static final Object OP_LOCK = new Object();
+    private static final ThreadPoolExecutor READ_EXECUTOR = new ThreadPoolExecutor(
+            0, 16, 30L, TimeUnit.SECONDS, new SynchronousQueue<Runnable>(),
+            new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "adb-exec-reader");
+                    t.setDaemon(true);
+                    return t;
+                }
+            },
+            new RejectedExecutionHandler() {
+                @Override
+                public void rejectedExecution(Runnable r, ThreadPoolExecutor e) {
+                    Thread t = new Thread(r, "adb-exec-reader");
+                    t.setDaemon(true);
+                    t.start();
+                }
+            });
 
     public static final class Res {
         public final int code;
@@ -128,7 +150,7 @@ public final class AdbEngine {
             }
         });
         reader.setDaemon(true);
-        reader.start();
+        READ_EXECUTOR.execute(reader);
 
         try {
             if (!p.waitFor(8, TimeUnit.SECONDS)) {

@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -174,7 +175,7 @@ public class AppDetailActivity extends Activity {
         }
         updateButtons();
         btnBack.requestFocus();
-        AppLog.i("打开应用详情：" + packageName);
+        AppLog.i("打开应用详情：" + packageName, AppLog.CATEGORY_INSTALL);
     }
 
     private void bindFields() {
@@ -183,7 +184,31 @@ public class AppDetailActivity extends Activity {
             label = ai.loadLabel(getPackageManager()).toString();
         } catch (Exception ignored) {
         }
-        ((ImageView) findViewById(R.id.detail_icon)).setImageDrawable(ai.loadIcon(getPackageManager()));
+        final ImageView detailIcon = (ImageView) findViewById(R.id.detail_icon);
+        final String pkgName = packageName;
+        detailIcon.setTag(pkgName);
+        Bitmap cachedIcon = AppIconCache.getCached(pkgName);
+        if (cachedIcon != null) {
+            detailIcon.setImageBitmap(cachedIcon);
+        } else {
+            detailIcon.setImageResource(android.R.drawable.sym_def_app_icon);
+            AppIconCache.request(this, pkgName, new AppIconCache.Callback() {
+                @Override
+                public void onIconLoaded(String name, Bitmap bitmap) {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (!pkgName.equals(detailIcon.getTag())) {
+                        return;
+                    }
+                    if (bitmap != null) {
+                        detailIcon.setImageBitmap(bitmap);
+                    } else {
+                        detailIcon.setImageResource(android.R.drawable.sym_def_app_icon);
+                    }
+                }
+            });
+        }
         ((TextView) findViewById(R.id.detail_label)).setText(label);
         ((TextView) findViewById(R.id.detail_identity_package)).setText(packageName);
 
@@ -393,9 +418,9 @@ public class AppDetailActivity extends Activity {
             if (stats == null) {
                 try {
                     String out = AdbSoftwareOps.grantUsageStats(getPackageName());
-                    AppLog.i("使用情况访问授权请求：" + oneLine(out));
+                    AppLog.i("使用情况访问授权请求：" + oneLine(out), AppLog.CATEGORY_INSTALL);
                 } catch (Exception e) {
-                    AppLog.w("授予使用情况访问权限失败：" + oneLine(e.getMessage()));
+                    AppLog.w("授予使用情况访问权限失败：" + oneLine(e.getMessage()), AppLog.CATEGORY_INSTALL);
                 }
                 stats = queryStorageStats(pkg, uid);
             }
@@ -442,7 +467,7 @@ public class AppDetailActivity extends Activity {
             sizeNoteView.setText(values.appBytes > 0
                     ? R.string.app_detail_size_note_fallback
                     : R.string.app_detail_size_note_unavailable);
-            AppLog.w("应用存储统计不可用：" + packageName);
+            AppLog.w("应用存储统计不可用：" + packageName, AppLog.CATEGORY_INSTALL);
         }
     }
 
@@ -466,7 +491,7 @@ public class AppDetailActivity extends Activity {
                     } else {
                         setStatus(getString(R.string.app_detail_self_cache_failed), R.color.chart_other);
                     }
-                    AppLog.i(ok ? "本应用缓存已清除" : "本应用缓存清除失败");
+                    AppLog.i(ok ? "本应用缓存已清除" : "本应用缓存清除失败", AppLog.CATEGORY_INSTALL);
                 }
             });
             return;
@@ -523,7 +548,7 @@ public class AppDetailActivity extends Activity {
                         if (success) {
                             refreshStorageStats();
                         }
-                        AppLog.i(msg.replace('\n', ' '));
+                        AppLog.i(msg.replace('\n', ' '), AppLog.CATEGORY_INSTALL);
                     }
                 });
             }
@@ -584,9 +609,9 @@ public class AppDetailActivity extends Activity {
                             applyRunningState(STATE_STOPPED);
                             refreshStorageStats();
                         }
-                        AppLog.i(msg.replace('\n', ' '));
+                        AppLog.i(msg.replace('\n', ' '), AppLog.CATEGORY_INSTALL);
                         if (adb) {
-                            AppLog.w("清除数据需要本地 ADB：" + packageName);
+                            AppLog.w("清除数据需要本地 ADB：" + packageName, AppLog.CATEGORY_INSTALL);
                         }
                     }
                 });
@@ -629,9 +654,9 @@ public class AppDetailActivity extends Activity {
                         if (success) {
                             applyRunningState(STATE_STOPPED);
                         }
-                        AppLog.i(msg.replace('\n', ' '));
+                        AppLog.i(msg.replace('\n', ' '), AppLog.CATEGORY_INSTALL);
                         if (adb) {
-                            AppLog.w("强行停止需要本地 ADB：" + packageName);
+                            AppLog.w("强行停止需要本地 ADB：" + packageName, AppLog.CATEGORY_INSTALL);
                         }
                     }
                 });
@@ -674,7 +699,7 @@ public class AppDetailActivity extends Activity {
                                 setStatus("卸载成功", R.color.accent);
                                 Toast.makeText(AppDetailActivity.this, "已卸载 " + label,
                                         Toast.LENGTH_SHORT).show();
-                                AppLog.i("已卸载应用：" + packageName);
+                                AppLog.i("已卸载应用：" + packageName, AppLog.CATEGORY_INSTALL);
                                 ui.postDelayed(new Runnable() {
                                     @Override
                                     public void run() {
@@ -687,7 +712,7 @@ public class AppDetailActivity extends Activity {
                                 setStatus(msg, R.color.chart_other);
                                 Toast.makeText(AppDetailActivity.this, msg,
                                         Toast.LENGTH_SHORT).show();
-                                AppLog.w(msg);
+                                AppLog.w(msg, AppLog.CATEGORY_INSTALL);
                             }
                         }
                     });
@@ -704,7 +729,7 @@ public class AppDetailActivity extends Activity {
                             } catch (Exception ex) {
                                 setStatus(getString(R.string.app_detail_uninstall_launch_failed)
                                         + ex.getMessage(), R.color.chart_other);
-                                AppLog.e("无法打开系统卸载确认：" + ex.getMessage());
+                                AppLog.e("无法打开系统卸载确认：" + ex.getMessage(), AppLog.CATEGORY_INSTALL);
                             }
                         }
                     });
@@ -715,7 +740,7 @@ public class AppDetailActivity extends Activity {
                             setBusy(false);
                             setStatus(getString(R.string.app_detail_uninstall_failed) + oneLine(e.getMessage()),
                                     R.color.chart_other);
-                            AppLog.e("卸载异常：" + e.getMessage());
+                            AppLog.e("卸载异常：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
                         }
                     });
                 }

@@ -66,7 +66,11 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="44"
+            android:descendantFocusability="blocksDescendants"
+            android:fadeScrollbars="false"
             android:fillViewport="true"
+            android:focusable="false"
+            android:foreground="@drawable/monitor_left_focus"
             android:scrollbars="vertical">
 
             <LinearLayout
@@ -320,6 +324,20 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/btn_app_type"
+                style="@style/SecondaryButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="32dp"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:text="@string/monitor_app_type_button_all"
+                android:textSize="12sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -330,7 +348,7 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="3"
+                    android:layout_weight="4.4"
                     android:text="@string/monitor_col_app"
                     android:textColor="@color/text_dim"
                     android:textSize="11sp" />
@@ -338,7 +356,16 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_weight="1.6"
+                    android:gravity="end"
+                    android:text="@string/monitor_col_start"
+                    android:textColor="@color/text_dim"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="0.75"
                     android:gravity="end"
                     android:text="@string/monitor_col_pid"
                     android:textColor="@color/text_dim"
@@ -347,7 +374,7 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1.2"
+                    android:layout_weight="0.95"
                     android:gravity="end"
                     android:text="@string/monitor_col_cpu"
                     android:textColor="@color/text_dim"
@@ -356,9 +383,27 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1.2"
+                    android:layout_weight="1.05"
                     android:gravity="end"
                     android:text="@string/monitor_col_mem"
+                    android:textColor="@color/text_dim"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.15"
+                    android:gravity="end"
+                    android:text="@string/monitor_col_tx"
+                    android:textColor="@color/text_dim"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.15"
+                    android:gravity="end"
+                    android:text="@string/monitor_col_rx"
                     android:textColor="@color/text_dim"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -371,10 +416,23 @@
                 android:layout_weight="1"
                 android:cacheColorHint="@android:color/transparent"
                 android:clipToPadding="false"
+                android:drawSelectorOnTop="true"
                 android:divider="@null"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:listSelector="@drawable/monitor_process_selector"
                 android:paddingBottom="8dp" />
+
+            <TextView
+                android:id="@+id/process_empty"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/monitor_app_type_empty"
+                android:textColor="@color/text_dim"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/apps_fallback"

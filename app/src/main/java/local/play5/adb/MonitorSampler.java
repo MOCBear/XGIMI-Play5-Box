@@ -6,8 +6,12 @@ import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.BatteryManager;
+import android.os.Debug;
 import android.os.Environment;
 import android.os.StatFs;
+import android.os.SystemClock;
+import android.system.Os;
+import android.system.OsConstants;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -34,11 +38,35 @@ public final class MonitorSampler {
     private static final String MARK_STAT = "__P5_STAT__";
     private static final String MARK_CPU = "__P5_CPU__";
     private static final String MARK_DISK = "__P5_DISK__";
+    private static final String MARK_PSS = "__P5_PSS__";
+    private static final String MARK_NET = "__P5_NET__";
+    private static final long CLK_TCK = readClockTicks();
+    private static final String NET_STATS_CMD =
+            "dumpsys netstats detail 2>/dev/null | awk '"
+                    + "/^UID stats:/ {in_uid=1; next}"
+                    + "/^UID tag stats:/ {in_uid=0}"
+                    + "!in_uid {next}"
+                    + "/uid=/ {uid=-1; set=\"\";"
+                    + "for (i=1; i<=NF; i++) {"
+                    + "if ($i ~ /^uid=[0-9]+$/) {split($i,a,\"=\"); uid=a[2]+0}"
+                    + "if ($i ~ /^set=/) {split($i,a,\"=\"); set=a[2]}}"
+                    + "active=(uid>=0 && (set==\"DEFAULT\" || set==\"FOREGROUND\" || set==\"BACKGROUND\"));"
+                    + "if (active && !(uid in seen)) {seen[uid]=1; rx[uid]=0; tx[uid]=0}"
+                    + "next}"
+                    + "active && $1 ~ /^st=/ {"
+                    + "for (i=1; i<=NF; i++) {"
+                    + "if ($i ~ /^rb=/) {split($i,a,\"=\"); rx[uid]+=a[2]}"
+                    + "else if ($i ~ /^tb=/) {split($i,a,\"=\"); tx[uid]+=a[2]}}}"
+                    + "END {for (u in seen) print \"UID \" u \" \" rx[u] \" \" tx[u]}'";
     private static final String SAMPLE_CMD = "ps -A -o PID,UID,RSS,NAME; echo "
             + MARK_STAT + "; cat /proc/[0-9]*/stat 2>/dev/null; echo "
             + MARK_CPU + "; head -1 /proc/stat; echo " + MARK_DISK
             + "; dumpsys diskstats 2>/dev/null | grep -E '"
-            + "^(App Size|App Data Size|Photos Size|Videos Size|Audio Size|Downloads Size|Other Size|Data-Free):'";
+            + "^(App Size|App Data Size|Photos Size|Videos Size|Audio Size|Downloads Size|Other Size|Data-Free):'"
+            + "; echo " + MARK_PSS
+            + "; dumpsys activity processes 2>/dev/null | grep -E '"
+            + "APP\\* UID .*ProcessRecord|lastPss='"
+            + "; echo " + MARK_NET + "; " + NET_STATS_CMD;
 
     private final Context app;
     private final PackageManager pm;
@@ -48,6 +76,13 @@ public final class MonitorSampler {
     private final Map<Integer, Long> prevProcTicks = new HashMap<Integer, Long>();
     private long prevTotalTicks = -1L;
     private final Map<String, String> labelCache = new HashMap<String, String>();
+    private final Map<String, Integer> appTypeCache = new HashMap<String, Integer>();
+    private final Map<String, Boolean> systemAppCache = new HashMap<String, Boolean>();
+
+    private static final class NetUsage {
+        long rx;
+        long tx;
+    }
 
     private int adbState = -1; // -1 未知, 0 不可用, 1 需要授权, 2 已连接
 
@@ -310,13 +345,30 @@ public final class MonitorSampler {
                 throw new java.io.IOException("本地 ADB 返回不完整");
             }
             int diskIdx = out.indexOf(MARK_DISK);
+            int pssIdx = out.indexOf(MARK_PSS);
+            int netIdx = out.indexOf(MARK_NET);
             String psPart = out.substring(0, statIdx);
             String statPart = out.substring(statIdx + MARK_STAT.length(), cpuIdx);
             String cpuPart;
             String diskPart = "";
+            String pssPart = "";
+            String netPart = "";
             if (diskIdx > cpuIdx) {
                 cpuPart = out.substring(cpuIdx + MARK_CPU.length(), diskIdx);
-                diskPart = out.substring(diskIdx + MARK_DISK.length());
+                int diskEnd = out.length();
+                if (pssIdx > diskIdx) {
+                    diskEnd = pssIdx;
+                } else if (netIdx > diskIdx) {
+                    diskEnd = netIdx;
+                }
+                diskPart = out.substring(diskIdx + MARK_DISK.length(), diskEnd);
+                if (pssIdx > diskIdx) {
+                    int pssEnd = netIdx > pssIdx ? netIdx : out.length();
+                    pssPart = out.substring(pssIdx + MARK_PSS.length(), pssEnd);
+                }
+                if (netIdx > diskIdx) {
+                    netPart = out.substring(netIdx + MARK_NET.length());
+                }
             } else {
                 cpuPart = out.substring(cpuIdx + MARK_CPU.length());
             }
@@ -325,13 +377,20 @@ public final class MonitorSampler {
                 prevProcTicks.clear();
                 prevTotalTicks = -1L;
                 adbState = 2;
-                AppLog.i("活动监视器：本地 ADB 已连接，进程级数据可用");
+                AppLog.i("活动监视器：本地 ADB 已连接，进程级数据可用", AppLog.CATEGORY_OTHER);
             }
             s.adbAvailable = true;
             s.adbAuthRequired = false;
             s.adbMessage = "本地 ADB 已连接";
             s.storageCategoriesAvailable = parseDiskstats(diskPart, s);
-            parseProcesses(psPart, statPart, cpuPart, s);
+            Map<Integer, Long> pssByPid = parsePss(pssPart);
+            long selfPss = readSelfPssKb();
+            if (selfPss > 0) {
+                pssByPid.put(android.os.Process.myPid(), selfPss);
+            }
+            Map<Integer, NetUsage> netByUid = parseNet(netPart);
+            s.networkStatsAvailable = !netByUid.isEmpty();
+            parseProcesses(psPart, statPart, cpuPart, pssByPid, netByUid, s);
         } catch (Exception e) {
             if (adb != null) {
                 adb.close();
@@ -356,7 +415,7 @@ public final class MonitorSampler {
             s.adbMessage = shown;
             int newState = auth ? 1 : 0;
             if (newState != adbState) {
-                AppLog.w("活动监视器：" + shown);
+                AppLog.w("活动监视器：" + shown, AppLog.CATEGORY_OTHER);
             }
             adbState = newState;
             prevProcTicks.clear();
@@ -406,9 +465,133 @@ public final class MonitorSampler {
         return any;
     }
 
+    private Map<Integer, Long> parsePss(String part) {
+        Map<Integer, Long> result = new HashMap<Integer, Long>();
+        int currentPid = -1;
+        for (String line : part.split("\n")) {
+            if (line.contains("*APP* UID") && line.contains("ProcessRecord{")) {
+                currentPid = parseProcessPid(line);
+                continue;
+            }
+            if (currentPid > 0 && line.contains("lastPss=")) {
+                long kb = parsePssValue(line);
+                if (kb >= 0) {
+                    result.put(currentPid, kb);
+                }
+                currentPid = -1;
+            }
+        }
+        return result;
+    }
+
+    private static int parseProcessPid(String line) {
+        int start = line.indexOf("ProcessRecord{");
+        if (start < 0) {
+            return -1;
+        }
+        String tail = line.substring(start + "ProcessRecord{".length());
+        int space = tail.indexOf(' ');
+        if (space < 0) {
+            return -1;
+        }
+        int colon = tail.indexOf(':', space + 1);
+        if (colon <= space + 1) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(tail.substring(space + 1, colon));
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static long parsePssValue(String line) {
+        int idx = line.indexOf("lastPss=");
+        if (idx < 0) {
+            return -1;
+        }
+        int start = idx + "lastPss=".length();
+        int end = start;
+        while (end < line.length() && !Character.isWhitespace(line.charAt(end))) {
+            end++;
+        }
+        String raw = line.substring(start, end);
+        try {
+            double value;
+            if (raw.endsWith("GB")) {
+                value = Double.parseDouble(raw.substring(0, raw.length() - 2)) * 1024d * 1024d;
+            } else if (raw.endsWith("MB")) {
+                value = Double.parseDouble(raw.substring(0, raw.length() - 2)) * 1024d;
+            } else if (raw.endsWith("KB")) {
+                value = Double.parseDouble(raw.substring(0, raw.length() - 2));
+            } else {
+                value = Double.parseDouble(raw);
+            }
+            if (value < 0 || value > 1024d * 1024d * 8d) {
+                return -1;
+            }
+            return (long) (value + 0.5d);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static long readSelfPssKb() {
+        try {
+            Debug.MemoryInfo info = new Debug.MemoryInfo();
+            Debug.getMemoryInfo(info);
+            return info.getTotalPss();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private static long readClockTicks() {
+        try {
+            long hz = Os.sysconf(OsConstants._SC_CLK_TCK);
+            return hz > 0 ? hz : 100L;
+        } catch (Throwable t) {
+            return 100L;
+        }
+    }
+
+    private Map<Integer, NetUsage> parseNet(String part) {
+        Map<Integer, NetUsage> result = new HashMap<Integer, NetUsage>();
+        for (String line : part.split("\n")) {
+            String t = line.trim();
+            if (!t.startsWith("UID ")) {
+                continue;
+            }
+            String[] p = t.split("\\s+");
+            if (p.length < 4) {
+                continue;
+            }
+            try {
+                int uid = Integer.parseInt(p[1]);
+                long rx = Long.parseLong(p[2]);
+                long tx = Long.parseLong(p[3]);
+                if (uid < 0 || rx < 0 || tx < 0) {
+                    continue;
+                }
+                NetUsage usage = result.get(uid);
+                if (usage == null) {
+                    usage = new NetUsage();
+                    result.put(uid, usage);
+                }
+                usage.rx += rx;
+                usage.tx += tx;
+            } catch (Exception ignored) {
+            }
+        }
+        return result;
+    }
+
     private void parseProcesses(String psPart, String statPart, String cpuPart,
+                                Map<Integer, Long> pssByPid,
+                                Map<Integer, NetUsage> netByUid,
                                 MonitorSample s) {
         Map<Integer, Long> procTicks = new HashMap<Integer, Long>();
+        Map<Integer, Long> procStartTicks = new HashMap<Integer, Long>();
         for (String line : statPart.split("\n")) {
             String t = line.trim();
             if (t.isEmpty()) {
@@ -430,6 +613,12 @@ public final class MonitorSampler {
                 long stime = parseLong(f[12]);
                 if (utime >= 0 && stime >= 0) {
                     procTicks.put(pid, utime + stime);
+                }
+                if (f.length > 19) {
+                    long startTicks = parseLong(f[19]);
+                    if (startTicks >= 0) {
+                        procStartTicks.put(pid, startTicks);
+                    }
                 }
             } catch (Exception ignored) {
             }
@@ -464,6 +653,8 @@ public final class MonitorSampler {
 
         List<ProcessInfo> procs = new ArrayList<ProcessInfo>();
         Map<Integer, Long> newPrev = new HashMap<Integer, Long>();
+        long nowWall = System.currentTimeMillis();
+        long bootWall = nowWall - SystemClock.elapsedRealtime();
 
         for (String line : psPart.split("\n")) {
             String t = line.trim();
@@ -484,6 +675,8 @@ public final class MonitorSampler {
             } catch (Exception e) {
                 continue;
             }
+            Long pss = pssByPid.get(pid);
+            long pssKb = pss == null ? -1L : pss.longValue();
             String name = f[3].trim();
             if (!isInteresting(name, uid)) {
                 continue;
@@ -496,6 +689,28 @@ public final class MonitorSampler {
                 label = name;
             } else {
                 continue;
+            }
+            int appType = AppCategory.OTHER;
+            boolean systemApp = false;
+            if (pkg != null) {
+                appType = appTypeForPackage(pkg, label);
+                Boolean system = systemAppCache.get(pkg);
+                systemApp = system != null && system.booleanValue();
+            }
+            long startTimeMillis = -1L;
+            Long startTicks = procStartTicks.get(pid);
+            if (startTicks != null) {
+                startTimeMillis = bootWall + startTicks * 1000L / CLK_TCK;
+                if (startTimeMillis <= 0 || startTimeMillis > nowWall + 60000L) {
+                    startTimeMillis = -1L;
+                }
+            }
+            long txBytes = -1L;
+            long rxBytes = -1L;
+            if (s.networkStatsAvailable) {
+                NetUsage usage = netByUid.get(uid);
+                txBytes = usage == null ? 0L : usage.tx;
+                rxBytes = usage == null ? 0L : usage.rx;
             }
             Long ticks = procTicks.get(pid);
             if (ticks != null) {
@@ -513,7 +728,8 @@ public final class MonitorSampler {
                     }
                 }
             }
-            procs.add(new ProcessInfo(pid, uid, rss, name, label, pct));
+            procs.add(new ProcessInfo(pid, uid, rss, pssKb, pkg, name, label,
+                    startTimeMillis, txBytes, rxBytes, appType, systemApp, pct));
         }
         prevProcTicks.clear();
         prevProcTicks.putAll(newPrev);
@@ -527,7 +743,9 @@ public final class MonitorSampler {
                 if (c != 0) {
                     return c;
                 }
-                c = Long.compare(b.rssKb, a.rssKb);
+                long pa = a.pssKb < 0 ? -1 : a.pssKb;
+                long pb = b.pssKb < 0 ? -1 : b.pssKb;
+                c = Long.compare(pb, pa);
                 if (c != 0) {
                     return c;
                 }
@@ -590,6 +808,22 @@ public final class MonitorSampler {
         }
         labelCache.put(pkg, label);
         return label;
+    }
+
+    private int appTypeForPackage(String pkg, String label) {
+        Integer cached = appTypeCache.get(pkg);
+        if (cached != null) {
+            return cached.intValue();
+        }
+        int type = AppCategory.OTHER;
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            type = AppCategory.classify(ai, label, pkg);
+            systemAppCache.put(pkg, AppCategory.isSystem(ai));
+        } catch (Exception ignored) {
+        }
+        appTypeCache.put(pkg, type);
+        return type;
     }
 
     /* ------------------------------------------------------------------ */

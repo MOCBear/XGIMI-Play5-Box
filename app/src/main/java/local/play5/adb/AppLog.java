@@ -51,18 +51,30 @@ public final class AppLog {
     }
 
     public static void i(String msg) {
-        write("I", msg);
+        write("I", msg, CATEGORY_OTHER);
+    }
+
+    public static void i(String msg, int category) {
+        write("I", msg, category);
     }
 
     public static void w(String msg) {
-        write("W", msg);
+        write("W", msg, CATEGORY_OTHER);
+    }
+
+    public static void w(String msg, int category) {
+        write("W", msg, category);
     }
 
     public static void e(String msg) {
-        write("E", msg);
+        write("E", msg, CATEGORY_OTHER);
     }
 
-    private static void write(String level, String msg) {
+    public static void e(String msg, int category) {
+        write("E", msg, category);
+    }
+
+    private static void write(String level, String msg, int category) {
         if (msg == null) {
             return;
         }
@@ -72,7 +84,6 @@ public final class AppLog {
         }
         synchronized (AppLog.class) {
             String ts = FMT.format(new Date());
-            int category = categoryOfCaller();
             StringBuilder chunk = new StringBuilder();
             for (String part : text.split("\n")) {
                 if (part.trim().isEmpty()) {
@@ -142,52 +153,6 @@ public final class AppLog {
 
     public static String tail() {
         return tail(MAX_LINES);
-    }
-
-    private static int categoryOfCaller() {
-        StackTraceElement[] frames = new Throwable().getStackTrace();
-        for (StackTraceElement frame : frames) {
-            String cls = frame.getClassName();
-            if (cls == null || cls.startsWith("local.play5.adb.AppLog")) {
-                continue;
-            }
-            int dot = cls.lastIndexOf('.');
-            String simple = dot >= 0 ? cls.substring(dot + 1) : cls;
-            int dollar = simple.indexOf('$');
-            if (dollar >= 0) {
-                simple = simple.substring(0, dollar);
-            }
-            return categoryOfClass(simple);
-        }
-        return CATEGORY_OTHER;
-    }
-
-    private static int categoryOfClass(String simple) {
-        if ("AdbToolActivity".equals(simple) || "AdbEngine".equals(simple)
-                || "BootReceiver".equals(simple) || "ConnectionMonitor".equals(simple)) {
-            return CATEGORY_ADB;
-        }
-        if ("LocalInstallActivity".equals(simple) || "ScanInstallActivity".equals(simple)
-                || "ApkUploadServer".equals(simple) || "SoftwareUninstallActivity".equals(simple)
-                || "SoftwareInstallActivity".equals(simple)
-                || "SoftwareManagerActivity".equals(simple)
-                || "AppDetailActivity".equals(simple) || "ApkInstallFallback".equals(simple)
-                || "GenericInstallReceiver".equals(simple)) {
-            return CATEGORY_INSTALL;
-        }
-        if ("SoftwareUpdateActivity".equals(simple) || "UpdateManager".equals(simple)
-                || "UpdateJobService".equals(simple) || "UpdateScheduler".equals(simple)
-                || "InstallResultReceiver".equals(simple) || "AdbApp".equals(simple)) {
-            return CATEGORY_UPDATE;
-        }
-        if ("ApkDisplayPermissionActivity".equals(simple)
-                || "SystemApkDisplay".equals(simple)) {
-            return CATEGORY_PERMISSION;
-        }
-        if ("SettingsActivity".equals(simple)) {
-            return CATEGORY_SETTINGS;
-        }
-        return CATEGORY_OTHER;
     }
 
     /** 清空内存日志与内部日志文件。 */

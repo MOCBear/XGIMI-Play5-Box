@@ -56,10 +56,25 @@
     <string name="monitor_cpu_title">CPU 核心使用情况</string>
     <string name="monitor_energy_title">能耗</string>
     <string name="monitor_apps_title">正在运行的应用</string>
-    <string name="monitor_col_app">应用 / 进程</string>
+    <string name="monitor_col_app">应用</string>
+    <string name="monitor_col_start">启动时间</string>
     <string name="monitor_col_pid">PID</string>
     <string name="monitor_col_cpu">CPU</string>
-    <string name="monitor_col_mem">内存</string>
+    <string name="monitor_col_mem">运行内存</string>
+    <string name="monitor_col_tx">已发送数据</string>
+    <string name="monitor_col_rx">已接收数据</string>
+    <string name="monitor_app_type">应用类型</string>
+    <string name="monitor_app_type_button">应用类型：%1$s</string>
+    <string name="monitor_app_type_button_all">应用类型：全部</string>
+    <string name="monitor_app_type_all">全部</string>
+    <string name="monitor_app_type_system">系统应用</string>
+    <string name="monitor_app_type_tool">工具</string>
+    <string name="monitor_app_type_entertainment">娱乐</string>
+    <string name="monitor_app_type_game">游戏</string>
+    <string name="monitor_app_type_social">社交</string>
+    <string name="monitor_app_type_other">其他</string>
+    <string name="monitor_app_type_empty">当前分类没有运行中的应用</string>
+    <string name="monitor_app_detail_unavailable">无法识别该进程的应用包名</string>
     <string name="monitor_enable_adb">开启网络 ADB 并刷新</string>
     <string name="monitor_hint_no_adb">进程级数据需要开启网络 ADB</string>
     <string name="monitor_hint_auth">当前固件需要 ADB 授权（ro.adb.secure=1），无法读取进程级数据</string>

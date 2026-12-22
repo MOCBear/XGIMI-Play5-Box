@@ -1,21 +1,27 @@
 package local.play5.adb;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -32,6 +38,14 @@ public class ActivityMonitorActivity extends Activity {
     private static final int MODE_GRID = 2;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable reclaimAfterDetail = new Runnable() {
+        @Override
+        public void run() {
+            AppIconCache.clear();
+            System.runFinalization();
+            Runtime.getRuntime().gc();
+        }
+    };
 
     private MonitorSampler sampler;
     private volatile boolean sampling;
@@ -58,7 +72,7 @@ public class ActivityMonitorActivity extends Activity {
     private TextView appsHint;
     private ListView processList;
     private View appsFallback;
-    private View leftScroll;
+    private ScrollView leftScroll;
     private View ramCard;
     private View storageCard;
     private View ramTitle;
@@ -72,8 +86,26 @@ public class ActivityMonitorActivity extends Activity {
     private LinearLayout storageBody;
     private LayoutPlan appliedPlan;
     private ViewTreeObserver.OnGlobalLayoutListener layoutListener;
+    private int fullCpuRowHeightPx;
+    private int compactCpuRowHeightPx;
+    private int gridCpuRowHeightPx;
+    private int ramTitleHeightPx;
+    private int storageHeaderHeightPx;
+    private int ramLegendHeightPx;
+    private int storageLegendHeightPx;
 
     private ProcessListAdapter adapter;
+    private Button btnAppType;
+    private TextView processEmpty;
+    private boolean appsAvailable;
+    private boolean detailOpened;
+    private long lastPssReclaimAt;
+
+    private static final long PSS_RECLAIM_THRESHOLD_KB = 34L * 1024L;
+    private int selectedAppType = AppCategory.ALL;
+    private final List<ProcessInfo> allProcesses = new ArrayList<ProcessInfo>();
+
+    private static final String STATE_APP_TYPE = "monitor_app_type";
 
     private static final class CoreRow {
         View row;
@@ -147,7 +179,40 @@ public class ActivityMonitorActivity extends Activity {
 
         adapter = new ProcessListAdapter(this);
         processList.setAdapter(adapter);
+        processList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                ProcessInfo info = adapter.getItem(position);
+                if (info == null || info.packageName == null
+                        || info.packageName.isEmpty()) {
+                    Toast.makeText(ActivityMonitorActivity.this,
+                            R.string.monitor_app_detail_unavailable,
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent intent = new Intent(ActivityMonitorActivity.this,
+                        AppDetailActivity.class);
+                intent.putExtra(AppDetailActivity.EXTRA_PACKAGE, info.packageName);
+                detailOpened = true;
+                startActivity(intent);
+            }
+        });
+        btnAppType.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAppTypeDialog();
+            }
+        });
+        updateAppTypeButton();
+        if (savedInstanceState != null) {
+            int saved = savedInstanceState.getInt(STATE_APP_TYPE, AppCategory.ALL);
+            if (saved >= AppCategory.ALL && saved <= AppCategory.OTHER) {
+                selectedAppType = saved;
+                updateAppTypeButton();
+            }
+        }
 
+        initAdaptiveMetrics();
         setupLegends();
         buildCoreRows(Math.max(1, Runtime.getRuntime().availableProcessors()));
         layoutListener = new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -157,13 +222,26 @@ public class ActivityMonitorActivity extends Activity {
             }
         };
         leftContent.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-        AppLog.i("打开活动监视器");
+        AppLog.i("打开活动监视器", AppLog.CATEGORY_OTHER);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_APP_TYPE, selectedAppType);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        AppLog.i("活动监视器界面显示");
+        AppLog.i("活动监视器界面显示", AppLog.CATEGORY_OTHER);
+        if (detailOpened) {
+            detailOpened = false;
+            AppIconCache.clear();
+            Runtime.getRuntime().gc();
+            ui.removeCallbacks(reclaimAfterDetail);
+            ui.postDelayed(reclaimAfterDetail, 1500L);
+        }
         ConnectionMonitor.start(this);
         sampler.reset();
         startSampler();
@@ -171,7 +249,7 @@ public class ActivityMonitorActivity extends Activity {
 
     @Override
     protected void onPause() {
-        AppLog.i("活动监视器界面隐藏");
+        AppLog.i("活动监视器界面隐藏", AppLog.CATEGORY_OTHER);
         stopSampler();
         ConnectionMonitor.stop();
         super.onPause();
@@ -180,6 +258,7 @@ public class ActivityMonitorActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopSampler();
+        ui.removeCallbacks(reclaimAfterDetail);
         if (layoutListener != null && leftContent != null) {
             ViewTreeObserver vto = leftContent.getViewTreeObserver();
             if (vto.isAlive()) {
@@ -209,8 +288,10 @@ public class ActivityMonitorActivity extends Activity {
         appsStatus = (TextView) findViewById(R.id.apps_status);
         appsHint = (TextView) findViewById(R.id.apps_hint);
         processList = (ListView) findViewById(R.id.process_list);
+        processEmpty = (TextView) findViewById(R.id.process_empty);
+        btnAppType = (Button) findViewById(R.id.btn_app_type);
         appsFallback = findViewById(R.id.apps_fallback);
-        leftScroll = findViewById(R.id.left_scroll);
+        leftScroll = (ScrollView) findViewById(R.id.left_scroll);
         leftContent = (LinearLayout) findViewById(R.id.left_content);
         memoryRow = (LinearLayout) findViewById(R.id.memory_row);
         ramCard = findViewById(R.id.ram_card);
@@ -238,12 +319,18 @@ public class ActivityMonitorActivity extends Activity {
         int coreCount = coreRows.size();
         int cpuFixedHeight = cpuCard.getPaddingTop() + cpuCard.getPaddingBottom()
                 + headerHeight + dp(2);
-        int normalCpuHeight = cpuFixedHeight + coreCount * dp(22);
-        int compactCpuHeight = cpuFixedHeight + coreCount * dp(20);
+        int normalCpuHeight = cpuFixedHeight + coreCount * fullCpuRowHeightPx;
+        int compactCpuHeight = cpuFixedHeight + coreCount * compactCpuRowHeightPx;
         int gridRows = (coreCount + 1) / 2;
-        int gridCpuHeight = cpuFixedHeight + gridRows * dp(20)
+        int gridCpuHeight = cpuFixedHeight + gridRows * gridCpuRowHeightPx
                 + Math.max(0, gridRows - 1) * dp(4);
-        int fullMemoryBase = dp(170) + dp(8) + dp(180);
+        int ramPadding = ramCard.getPaddingTop() + ramCard.getPaddingBottom();
+        int storagePadding = storageCard.getPaddingTop() + storageCard.getPaddingBottom();
+        int fullRamBase = Math.max(dp(170), ramPadding + ramTitleHeightPx
+                + Math.max(dp(124), ramLegendHeightPx));
+        int fullStorageBase = Math.max(dp(180), storagePadding + storageHeaderHeightPx
+                + Math.max(dp(124), storageLegendHeightPx));
+        int fullMemoryBase = fullRamBase + dp(8) + fullStorageBase;
         int compactMemoryBase = dp(150);
         int gap = dp(8) * 2;
         int fullRequired = fullMemoryBase + gap + normalCpuHeight + energyHeight;
@@ -273,8 +360,8 @@ public class ActivityMonitorActivity extends Activity {
         int ringSize;
         if (mode == MODE_FULL) {
             int extra = Math.max(0, memAvail - fullMemoryBase);
-            ramHeight = dp(170) + extra / 2;
-            storageHeight = dp(180) + extra - extra / 2;
+            ramHeight = fullRamBase + extra / 2;
+            storageHeight = fullStorageBase + extra - extra / 2;
             int baseRing = dp(124) + extra / 2;
             int innerWidth = rowWidth - paddingH;
             int ringByWidth = innerWidth > 0 ? innerWidth * 45 / 100 : baseRing;
@@ -294,11 +381,48 @@ public class ActivityMonitorActivity extends Activity {
         }
         LayoutPlan plan = new LayoutPlan(mode, ramHeight, storageHeight, ringSize);
         if (plan.sameAs(appliedPlan)) {
+            updateLeftScrollFocus();
             return;
         }
         appliedPlan = plan;
         applyMemoryLayout(plan);
         applyCpuLayout(plan);
+        leftScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                updateLeftScrollFocus();
+            }
+        });
+    }
+
+    private void initAdaptiveMetrics() {
+        int cpuLineHeight = lineHeightOf(11f);
+        fullCpuRowHeightPx = Math.max(dp(22), cpuLineHeight + dp(4));
+        compactCpuRowHeightPx = Math.max(dp(20), cpuLineHeight + dp(4));
+        gridCpuRowHeightPx = Math.max(dp(20), cpuLineHeight + dp(2));
+        ramTitleHeightPx = lineHeightOf(12f) + dp(2);
+        storageHeaderHeightPx = Math.max(lineHeightOf(12f), lineHeightOf(10f)) + dp(2);
+    }
+
+    private int lineHeightOf(float sp) {
+        TextView sample = new TextView(this);
+        sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        return sample.getLineHeight();
+    }
+
+    private void updateLeftScrollFocus() {
+        if (leftScroll == null || leftContent == null) {
+            return;
+        }
+        boolean overflow = leftContent.getHeight() > leftScroll.getHeight();
+        if (overflow == leftScroll.isFocusable()) {
+            return;
+        }
+        leftScroll.setFocusable(overflow);
+        if (!overflow && leftScroll.isFocused()) {
+            View target = processList.getVisibility() == View.VISIBLE ? processList : btnRefresh;
+            target.requestFocus();
+        }
     }
 
     private void applyMemoryLayout(LayoutPlan plan) {
@@ -352,7 +476,7 @@ public class ActivityMonitorActivity extends Activity {
 
             LinearLayout.LayoutParams rowLp =
                     (LinearLayout.LayoutParams) cr.row.getLayoutParams();
-            rowLp.height = dp(full ? 22 : 20);
+            rowLp.height = full ? fullCpuRowHeightPx : compactCpuRowHeightPx;
             cr.row.setLayoutParams(rowLp);
 
             LinearLayout.LayoutParams pctLp =
@@ -382,7 +506,7 @@ public class ActivityMonitorActivity extends Activity {
                     try {
                         sample = sampler.sample();
                     } catch (Throwable t) {
-                        AppLog.w("监控采样异常：" + t);
+                        AppLog.w("监控采样异常：" + t, AppLog.CATEGORY_OTHER);
                     }
                     final MonitorSample s = sample;
                     if (s != null) {
@@ -435,6 +559,28 @@ public class ActivityMonitorActivity extends Activity {
         updateCpu(s);
         updateEnergy(s);
         updateApps(s);
+        maybeReclaimMemory(s);
+    }
+
+    private void maybeReclaimMemory(MonitorSample s) {
+        long myPid = android.os.Process.myPid();
+        long selfPss = -1L;
+        for (ProcessInfo p : s.processes) {
+            if (p.pid == myPid) {
+                selfPss = p.pssKb;
+                break;
+            }
+        }
+        if (selfPss < PSS_RECLAIM_THRESHOLD_KB) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastPssReclaimAt < 1500L) {
+            return;
+        }
+        lastPssReclaimAt = now;
+        AppIconCache.clear();
+        Runtime.getRuntime().gc();
     }
 
     private void updateMemory(MonitorSample s) {
@@ -570,8 +716,9 @@ public class ActivityMonitorActivity extends Activity {
         ramSwap.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         ramSwap.setTextColor(getResources().getColor(R.color.text_dim));
         ramSwap.setSingleLine(true);
+        int ramSwapHeight = Math.max(dp(14), ramSwap.getLineHeight() + dp(2));
         ramSwap.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ramSwapHeight));
         ramLegend.addView(ramSwap);
 
         storageLegend.removeAllViews();
@@ -579,15 +726,18 @@ public class ActivityMonitorActivity extends Activity {
         for (int i = 0; i < 8; i++) {
             storageRows.add(buildLegendRow(storageLegend, 16, 10f));
         }
+        ramLegendHeightPx = legendRowHeight(ramRows.get(0)) * ramRows.size() + ramSwapHeight;
+        storageLegendHeightPx = legendRowHeight(storageRows.get(0)) * storageRows.size();
+    }
+
+    private int legendRowHeight(LegendRow row) {
+        return row.row.getLayoutParams().height;
     }
 
     private LegendRow buildLegendRow(LinearLayout parent, int heightDp, float textSizeSp) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)));
-
         View dot = new View(this);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(8), dp(8));
         dlp.rightMargin = dp(5);
@@ -614,6 +764,11 @@ public class ActivityMonitorActivity extends Activity {
         pct.setSingleLine(true);
         pct.setLayoutParams(new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        int lineHeight = Math.max(name.getLineHeight(),
+                Math.max(size.getLineHeight(), pct.getLineHeight()));
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(dp(heightDp), lineHeight + dp(2))));
         row.addView(dot);
         row.addView(name);
         row.addView(size);
@@ -701,17 +856,18 @@ public class ActivityMonitorActivity extends Activity {
 
     private void updateApps(MonitorSample s) {
         if (s.adbAvailable) {
+            appsAvailable = true;
             appsFallback.setVisibility(View.GONE);
-            processList.setVisibility(View.VISIBLE);
-            int count = s.processes.size();
-            appsStatus.setText("本地 ADB 已连接 · " + count + " 个进程");
-            adapter.setData(s.processes);
-            if (!processList.isFocused()) {
-                processList.setSelectionFromTop(0, 0);
-            }
+            allProcesses.clear();
+            allProcesses.addAll(s.processes);
+            applyAppTypeFilter(false);
         } else {
+            appsAvailable = false;
             processList.setVisibility(View.GONE);
+            processEmpty.setVisibility(View.GONE);
             appsFallback.setVisibility(View.VISIBLE);
+            allProcesses.clear();
+            adapter.setData(null);
             appsStatus.setText(s.adbAuthRequired ? "需要 ADB 授权" : "本地 ADB 未连接");
             if (s.adbAuthRequired) {
                 appsHint.setText(R.string.monitor_hint_auth);
@@ -730,6 +886,92 @@ public class ActivityMonitorActivity extends Activity {
         }
     }
 
+    private void updateAppTypeButton() {
+        if (btnAppType == null) {
+            return;
+        }
+        btnAppType.setText(getString(R.string.monitor_app_type_button,
+                getString(AppCategory.labelRes(selectedAppType))));
+    }
+
+    private void showAppTypeDialog() {
+        int count = AppCategory.count();
+        final CharSequence[] labels = new CharSequence[count];
+        for (int i = 0; i < count; i++) {
+            labels[i] = getString(AppCategory.labelRes(AppCategory.categoryAt(i)));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.monitor_app_type)
+                .setSingleChoiceItems(labels, AppCategory.indexOf(selectedAppType),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                selectedAppType = AppCategory.categoryAt(which);
+                                updateAppTypeButton();
+                                if (appsAvailable) {
+                                    applyAppTypeFilter(true);
+                                }
+                                dialog.dismiss();
+                            }
+                        })
+                .setNegativeButton(R.string.app_cancel, null)
+                .show();
+    }
+
+    private void applyAppTypeFilter(boolean resetScroll) {
+        int keepPid = -1;
+        if (!resetScroll && processList.isFocused()) {
+            int position = processList.getSelectedItemPosition();
+            if (position >= 0 && position < adapter.getCount()) {
+                keepPid = adapter.getItem(position).pid;
+            }
+        }
+        List<ProcessInfo> filtered = new ArrayList<ProcessInfo>();
+        int total = allProcesses.size();
+        for (ProcessInfo p : allProcesses) {
+            boolean match;
+            if (selectedAppType == AppCategory.ALL) {
+                match = true;
+            } else if (selectedAppType == AppCategory.SYSTEM) {
+                match = p.systemApp;
+            } else {
+                match = p.appType == selectedAppType;
+            }
+            if (match) {
+                filtered.add(p);
+            }
+        }
+        adapter.setData(filtered);
+        boolean empty = filtered.isEmpty();
+        boolean listHadFocus = processList.isFocused();
+        processList.setVisibility(empty ? View.GONE : View.VISIBLE);
+        processEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (!empty) {
+            if (resetScroll) {
+                processList.setSelectionFromTop(0, 0);
+            } else if (keepPid >= 0) {
+                for (int i = 0; i < filtered.size(); i++) {
+                    if (filtered.get(i).pid == keepPid) {
+                        processList.setSelection(i);
+                        break;
+                    }
+                }
+            } else if (!processList.isFocused()) {
+                processList.setSelectionFromTop(0, 0);
+            }
+        }
+        if (empty && listHadFocus) {
+            btnAppType.requestFocus();
+        }
+        if (selectedAppType == AppCategory.ALL) {
+            appsStatus.setText("本地 ADB 已连接 · " + total + " 个进程");
+        } else {
+            appsStatus.setText("本地 ADB 已连接 · "
+                    + getString(AppCategory.labelRes(selectedAppType)) + " "
+                    + filtered.size() + " / " + total + " 个进程");
+        }
+    }
+
     private void enableAdbAndRefresh() {
         if (enableBusy) {
             return;
@@ -739,14 +981,14 @@ public class ActivityMonitorActivity extends Activity {
         btnEnableAdb.setEnabled(false);
         btnEnableAdb.setText("正在开启…");
         appsHint.setText("正在尝试开启网络 ADB…");
-        AppLog.i("活动监视器：尝试开启网络 ADB");
+        AppLog.i("活动监视器：尝试开启网络 ADB", AppLog.CATEGORY_OTHER);
 
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final AdbEngine.Report r = AdbEngine.enable();
                 if (!r.log.isEmpty()) {
-                    AppLog.i(r.log);
+                    AppLog.i(r.log, AppLog.CATEGORY_OTHER);
                 }
                 ui.post(new Runnable() {
                     @Override
@@ -784,7 +1026,7 @@ public class ActivityMonitorActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(22)));
+                    ViewGroup.LayoutParams.MATCH_PARENT, fullCpuRowHeightPx));
 
             TextView name = new TextView(this);
             name.setText("核心 " + i);
@@ -854,7 +1096,7 @@ public class ActivityMonitorActivity extends Activity {
                     cell.setSingleLine(true);
                     cell.setGravity(Gravity.CENTER_VERTICAL);
                     LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(
-                            0, dp(20), 1f);
+                            0, gridCpuRowHeightPx, 1f);
                     if (c == 0) {
                         cellLp.rightMargin = dp(8);
                     }
@@ -864,7 +1106,7 @@ public class ActivityMonitorActivity extends Activity {
                 } else {
                     View placeholder = new View(this);
                     LinearLayout.LayoutParams placeholderLp =
-                            new LinearLayout.LayoutParams(0, dp(20), 1f);
+                            new LinearLayout.LayoutParams(0, gridCpuRowHeightPx, 1f);
                     if (c == 0) {
                         placeholderLp.rightMargin = dp(8);
                     }

@@ -65,6 +65,6 @@ public class EnhanceActivity extends Activity {
             }
         });
         adb.requestFocus();
-        AppLog.i("打开增强功能");
+        AppLog.i("打开增强功能", AppLog.CATEGORY_OTHER);
     }
 }

@@ -59,7 +59,7 @@ public class ApkDisplayPermissionActivity extends Activity {
         statusView.setText("需要本地网络 ADB；操作后会自动重启资源管理器。");
         refreshState();
         btnEnable.requestFocus();
-        AppLog.i("打开 APK 显示权限");
+        AppLog.i("打开 APK 显示权限", AppLog.CATEGORY_PERMISSION);
     }
 
     @Override
@@ -136,7 +136,7 @@ public class ApkDisplayPermissionActivity extends Activity {
         btnRestore.setEnabled(false);
         statusView.setTextColor(getResources().getColor(R.color.text_dim));
         statusView.setText(enable ? "正在开启 APK 显示…" : "正在尝试恢复默认…");
-        AppLog.i(enable ? "开启 APK 显示" : "尝试恢复 APK 显示默认属性");
+        AppLog.i(enable ? "开启 APK 显示" : "尝试恢复 APK 显示默认属性", AppLog.CATEGORY_PERMISSION);
 
         new Thread(new Runnable() {
             @Override
@@ -154,12 +154,12 @@ public class ApkDisplayPermissionActivity extends Activity {
                         message = enable
                                 ? "已开启 APK 显示并重启资源管理器"
                                 : "已恢复默认并重启资源管理器";
-                        AppLog.i("APK 显示权限：" + message);
+                        AppLog.i("APK 显示权限：" + message, AppLog.CATEGORY_PERMISSION);
                     } catch (Exception re) {
                         ok = false;
                         message = "属性已更新，但重启资源管理器失败："
                                 + (re.getMessage() == null ? "未知错误" : re.getMessage());
-                        AppLog.w("APK 显示权限：" + message);
+                        AppLog.w("APK 显示权限：" + message, AppLog.CATEGORY_PERMISSION);
                     }
                 } catch (Exception e) {
                     ok = false;
@@ -167,7 +167,7 @@ public class ApkDisplayPermissionActivity extends Activity {
                     if (message.contains("ADB")) {
                         message += "\n请先在「增强功能 → ADB 工具」开启网络 ADB。";
                     }
-                    AppLog.w("APK 显示权限：" + message);
+                    AppLog.w("APK 显示权限：" + message, AppLog.CATEGORY_PERMISSION);
                 }
 
                 final String result = message;

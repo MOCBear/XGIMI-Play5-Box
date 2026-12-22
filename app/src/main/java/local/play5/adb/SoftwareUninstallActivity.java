@@ -66,7 +66,7 @@ public class SoftwareUninstallActivity extends Activity {
             public void onClick(View v) {
                 showSystemApps = !showSystemApps;
                 applyFilter();
-                AppLog.i("软件卸载：显示系统应用=" + (showSystemApps ? "开" : "关"));
+                AppLog.i("软件卸载：显示系统应用=" + (showSystemApps ? "开" : "关"), AppLog.CATEGORY_INSTALL);
             }
         });
 
@@ -82,7 +82,7 @@ public class SoftwareUninstallActivity extends Activity {
             }
         });
 
-        AppLog.i("打开软件卸载");
+        AppLog.i("打开软件卸载", AppLog.CATEGORY_INSTALL);
     }
 
     @Override
@@ -100,6 +100,9 @@ public class SoftwareUninstallActivity extends Activity {
     @Override
     protected void onDestroy() {
         loadGeneration++;
+        adapter.setData(null);
+        allApps.clear();
+        AppIconCache.clear();
         super.onDestroy();
     }
 
@@ -162,7 +165,7 @@ public class SoftwareUninstallActivity extends Activity {
                             boolean system = (flags & ApplicationInfo.FLAG_SYSTEM) != 0
                                     || (flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
                             list.add(new AppItem(pi.packageName, label, pi.versionName,
-                                    system, ai.loadIcon(pm)));
+                                    system));
                         } catch (Exception ignored) {
                         }
                     }
@@ -189,12 +192,12 @@ public class SoftwareUninstallActivity extends Activity {
                         btnRefresh.setEnabled(true);
                         if (err != null) {
                             infoView.setText("读取应用列表失败：" + err);
-                            AppLog.e("软件卸载读取应用失败：" + err);
+                            AppLog.e("软件卸载读取应用失败：" + err, AppLog.CATEGORY_INSTALL);
                             return;
                         }
                         allApps = new ArrayList<AppItem>(list);
                         applyFilter();
-                        AppLog.i("软件卸载：加载 " + list.size() + " 个应用");
+                        AppLog.i("软件卸载：加载 " + list.size() + " 个应用", AppLog.CATEGORY_INSTALL);
                     }
                 });
             }

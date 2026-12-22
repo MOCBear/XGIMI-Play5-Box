@@ -56,7 +56,7 @@ public class AboutActivity extends Activity {
                 "二维码生成：扫码安装页面的局域网链接二维码\n"
                         + "https://github.com/nayuki/QR-Code-generator");
 
-        AppLog.i("打开关于");
+        AppLog.i("打开关于", AppLog.CATEGORY_OTHER);
     }
 
     private void setProject(int titleId, int descId, String title, String desc) {

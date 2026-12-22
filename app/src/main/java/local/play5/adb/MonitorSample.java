@@ -34,6 +34,8 @@ public final class MonitorSample {
     public final List<Core> cores = new ArrayList<Core>();
 
     public final List<ProcessInfo> processes = new ArrayList<ProcessInfo>();
+    /** netstats 命令成功解析到过 UID 数据；无记录的 UID 显示 0 B，否则显示 —。 */
+    public boolean networkStatsAvailable;
 
     public boolean adbAvailable;
     public boolean adbAuthRequired;

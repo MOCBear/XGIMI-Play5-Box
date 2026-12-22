@@ -20,22 +20,22 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 PackageInstaller.STATUS_FAILURE);
         String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            AppLog.i("等待用户确认安装更新");
+            AppLog.i("等待用户确认安装更新", AppLog.CATEGORY_UPDATE);
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     context.startActivity(confirm);
                 } catch (Exception e) {
-                    AppLog.w("无法直接打开安装确认，改为通知：" + e.getMessage());
+                    AppLog.w("无法直接打开安装确认，改为通知：" + e.getMessage(), AppLog.CATEGORY_UPDATE);
                     UpdateManager.postInstallConfirmNotification(context, confirm);
                 }
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
-            AppLog.i("更新安装成功");
-            UpdateManager.clearPending(context);
+            AppLog.i("更新安装成功", AppLog.CATEGORY_UPDATE);
+            UpdateConfig.clearPending(context);
         } else {
-            AppLog.e("更新安装未完成：" + (msg == null ? ("status=" + status) : msg));
+            AppLog.e("更新安装未完成：" + (msg == null ? ("status=" + status) : msg), AppLog.CATEGORY_UPDATE);
         }
     }
 }

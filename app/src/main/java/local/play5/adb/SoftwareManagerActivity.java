@@ -48,6 +48,6 @@ public class SoftwareManagerActivity extends Activity {
             }
         });
         install.requestFocus();
-        AppLog.i("打开软件管理");
+        AppLog.i("打开软件管理", AppLog.CATEGORY_INSTALL);
     }
 }

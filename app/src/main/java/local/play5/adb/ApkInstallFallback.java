@@ -30,7 +30,7 @@ public final class ApkInstallFallback {
         try {
             if (Build.VERSION.SDK_INT >= 26
                     && !ctx.getPackageManager().canRequestPackageInstalls()) {
-                AppLog.w("尚未允许安装未知应用，正在打开系统设置");
+                AppLog.w("尚未允许安装未知应用，正在打开系统设置", AppLog.CATEGORY_INSTALL);
                 Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + ctx.getPackageName()));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -38,7 +38,7 @@ public final class ApkInstallFallback {
                 return "需要在投影仪上允许安装未知应用后重试";
             }
         } catch (Exception e) {
-            AppLog.w("检查安装权限失败：" + e.getMessage());
+            AppLog.w("检查安装权限失败：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
         }
         PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
         int sessionId = -1;
@@ -73,7 +73,7 @@ public final class ApkInstallFallback {
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, 0, intent,
                         PendingIntent.FLAG_UPDATE_CURRENT);
                 session.commit(pi.getIntentSender());
-                AppLog.i("已提交普通 APK 到系统安装确认");
+                AppLog.i("已提交普通 APK 到系统安装确认", AppLog.CATEGORY_INSTALL);
             } finally {
                 try {
                     session.close();
@@ -82,7 +82,7 @@ public final class ApkInstallFallback {
             }
             return null;
         } catch (Exception e) {
-            AppLog.e("提交系统安装失败：" + e.getMessage());
+            AppLog.e("提交系统安装失败：" + e.getMessage(), AppLog.CATEGORY_INSTALL);
             if (sessionId >= 0) {
                 try {
                     installer.abandonSession(sessionId);
